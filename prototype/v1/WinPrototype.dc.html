@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Windows 카운트다운 프로토타입</title>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&amp;family=Noto+Sans+KR:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFB020}a:hover{color:#ffd27a}
+.island{transition:width .22s ease,height .22s ease,border-radius .22s ease}
+.island:focus-visible{outline:2px solid #FFB020;outline-offset:2px}
+.row-del:hover{background:#2e1515}
+</style>
+</helmet>
+<div style="width: 1440px; height: 810px; box-sizing: border-box; background: #1e2a3a; position: relative; overflow: hidden; font-family: 'Noto Sans KR', system-ui, sans-serif; color: #f2f2f2">
+
+<div style="position: absolute; left: 120px; top: 110px; width: 900px; height: 560px; border-radius: 8px; background: #f3f4f6; overflow: hidden" aria-hidden="true">
+<div style="height: 34px; background: #e5e7eb"></div>
+<div style="padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<div style="width: 55%; height: 14px; border-radius: 7px; background: #d1d5db"></div>
+<div style="width: 85%; height: 12px; border-radius: 6px; background: #e0e3e8"></div>
+<div style="width: 78%; height: 12px; border-radius: 6px; background: #e0e3e8"></div>
+<div style="width: 64%; height: 12px; border-radius: 6px; background: #e0e3e8"></div>
+<div style="width: 40%; height: 12px; border-radius: 6px; background: #e0e3e8"></div>
+</div>
+</div>
+
+<div onMouseEnter="{{hoverOn}}" onMouseLeave="{{hoverOff}}" style="position: absolute; left: 50%; top: 0; transform: translateX(-50%); padding: 0 24px 24px; z-index: 5">
+<button type="button" class="island" onClick="{{openSettings}}" aria-label="오늘의 타임블록 열기" style="display: block; width: {{islandW}}px; height: {{islandH}}px; border-radius: {{islandR}}; border: 0; padding: 0; margin: 0; background: #000000; color: #ffffff; text-align: left; cursor: pointer; overflow: hidden; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.45); font-family: 'Noto Sans KR', sans-serif">
+
+<sc-if value="{{collapsed}}" hint-placeholder-val="{{ true }}">
+<span style="position: absolute; left: 0; right: 0; top: 0; height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px">
+<span style="display: flex; align-items: center; gap: 7px; font-size: 12px; color: #d6d8dc; min-width: 0; white-space: nowrap; overflow: hidden"><span style="width: 7px; height: 7px; flex: none; border-radius: 4px; background: {{barColor}}"></span>{{title}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 13px; color: {{digitColor}}">{{remaining}}</span>
+</span>
+<span style="position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; background: #26282d"><span style="display: block; height: 3px; width: {{remainPct}}%; background: {{barColor}}"></span></span>
+</sc-if>
+
+<sc-if value="{{expanded}}" hint-placeholder-val="{{ false }}">
+<span style="position: absolute; inset: 0; padding: 16px 20px 16px; display: flex; flex-direction: column; gap: 12px">
+<span style="display: flex; justify-content: space-between; align-items: center">
+<span style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #a9adb5"><span style="width: 8px; height: 8px; border-radius: 4px; background: {{barColor}}"></span>{{statusLabel}} · {{rangeLabel}}</span>
+<span style="font-size: 11px; color: #a9adb5">다음: {{nextTitle}}</span>
+</span>
+<span style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px">
+<span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-size: 12px; color: #a9adb5">{{subLabel}}</span>
+<span style="font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{title}}</span>
+</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 48px; line-height: 1; letter-spacing: -0.02em; color: {{digitColor}}">{{remaining}}</span>
+</span>
+<span style="display: block; height: 8px; border-radius: 4px; background: #26282d; overflow: hidden"><span style="display: block; height: 8px; border-radius: 4px; width: {{remainPct}}%; background: {{barColor}}"></span></span>
+<span style="display: block; position: relative; height: 10px; border-radius: 3px; background: #15171a">
+<sc-for list="{{dayBlocks}}" as="b" hint-placeholder-count="4">
+<span style="position: absolute; top: 2px; height: 6px; border-radius: 2px; left: {{b.left}}%; width: {{b.width}}%; background: {{b.color}}"></span>
+</sc-for>
+<span style="position: absolute; top: -3px; width: 2px; height: 16px; left: {{nowPct}}%; background: #ffffff"></span>
+</span>
+<span style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #8d929b"><span>06:00</span><span style="color: #ffffff">현재 {{nowLabel}} · 클릭해서 편집</span><span>24:00</span></span>
+</span>
+</sc-if>
+</button>
+</div>
+
+<sc-if value="{{open}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(5,8,12,0.45); z-index: 10; display: flex; align-items: center; justify-content: center">
+<div role="dialog" aria-label="오늘의 타임블록" style="width: 820px; max-height: 620px; box-sizing: border-box; background: #111215; border: 1px solid #2a2d33; border-radius: 12px; box-shadow: 0 30px 80px rgba(0,0,0,0.6); display: flex; flex-direction: column; overflow: hidden">
+
+<div style="height: 44px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 18px; background: #0b0c0e; border-bottom: 1px solid #1f2125">
+<span style="font-size: 12px; color: #a9adb5">Countdown · 설정</span>
+<button type="button" onClick="{{closeSettings}}" aria-label="닫기" style="width: 44px; height: 32px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d6d8dc" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg></button>
+</div>
+
+<div style="padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h1 style="margin: 0; font-size: 22px; font-weight: 700">오늘의 타임블록</h1>
+<span style="font-size: 12px; color: #8d929b">{{blockCount}}개 블록 · 수정하면 상단 타이머에 바로 반영</span>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 16px; padding: 10px 10px 10px 16px; border-radius: 10px; background: {{r.bg}}; border: 1px solid {{r.border}}">
+<span style="width: 108px; flex: none; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: {{r.timeColor}}">{{r.range}}</span>
+<span style="flex: 1; min-width: 0; font-size: 14px; font-weight: 700; color: {{r.titleColor}}">{{r.title}}</span>
+<span style="flex: none; font-size: 11px; padding: 4px 8px; border-radius: 6px; background: {{r.tagBg}}; color: {{r.tagColor}}">{{r.tag}}</span>
+<button type="button" class="row-del" onClick="{{r.remove}}" aria-label="블록 삭제" style="width: 36px; height: 36px; flex: none; border: 0; border-radius: 8px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a9adb5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path></svg></button>
+</div>
+</sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 24px; border-radius: 10px; border: 1px dashed #33363d; text-align: center; font-size: 13px; color: #8d929b">아직 블록이 없어요. 아래에서 첫 블록을 추가하세요.</div>
+</sc-if>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 12px; background: #1a1c20">
+<span style="font-size: 13px; font-weight: 700">새 블록 추가</span>
+<div style="display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="wp-start" style="font-size: 11px; color: #a9adb5">시작</label>
+<input id="wp-start" type="time" value="{{draftStart}}" onChange="{{setStart}}" style="height: 40px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #33363d; background: #111215; color: #ffffff; font-family: 'JetBrains Mono', monospace; font-size: 13px; color-scheme: dark">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="wp-end" style="font-size: 11px; color: #a9adb5">종료</label>
+<input id="wp-end" type="time" value="{{draftEnd}}" onChange="{{setEnd}}" style="height: 40px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #33363d; background: #111215; color: #ffffff; font-family: 'JetBrains Mono', monospace; font-size: 13px; color-scheme: dark">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 220px">
+<label for="wp-title" style="font-size: 11px; color: #a9adb5">이 시간에 반드시 할 일</label>
+<input id="wp-title" type="text" value="{{draftTitle}}" onChange="{{setTitle}}" placeholder="예: 회고 글 쓰기" style="height: 40px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; border: 1px solid #33363d; background: #111215; color: #ffffff; font-family: 'Noto Sans KR', sans-serif; font-size: 13px">
+</div>
+<button type="button" onClick="{{addBlock}}" style="height: 40px; padding: 0 18px; border-radius: 8px; border: 0; background: #FFB020; color: #111111; font-family: 'Noto Sans KR', sans-serif; font-size: 13px; font-weight: 700; cursor: pointer">추가</button>
+</div>
+<sc-if value="{{hasError}}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 12px; color: #FF8A8A">{{error}}</span>
+</sc-if>
+</div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<div style="position: absolute; left: 1060px; top: 300px; width: 330px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; font-weight: 700; color: #ffffff">사용 흐름</span>
+<span style="font-size: 12px; line-height: 1.7; color: #c4cad4">1. 평소엔 화면 상단 중앙에 노치처럼 접혀 있어요.<br>2. 마우스를 올리면 상자로 펼쳐집니다.<br>3. 클릭하면 오늘의 타임블록 창이 열리고, 추가·삭제한 내용이 타이머에 바로 반영돼요.</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FFB020","options":["#FFB020","#4DA3FF","#7CE38B"]},"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    var d = new Date();
+    var m = d.getHours() * 60 + d.getMinutes();
+    var c = function (x) { return Math.max(0, Math.min(1439, x)); };
+    this.nextId = 5;
+    this.state = {
+      now: Date.now(), hover: false, open: false, error: '',
+      blocks: [
+        { id: 1, start: c(m - 180), end: c(m - 60), title: '코드 리뷰 · PR 정리' },
+        { id: 2, start: c(m - 12), end: c(m + 38), title: 'API 명세서 초안 작성' },
+        { id: 3, start: c(m + 47), end: c(m + 107), title: '알고리즘 2문제 풀기' },
+        { id: 4, start: c(m + 150), end: c(m + 190), title: '운동' }
+      ],
+      draft: { start: '', end: '', title: '' }
+    };
+  }
+  componentDidMount() {
+    var self = this;
+    this.timer = setInterval(function () { self.setState({ now: Date.now() }); }, 1000);
+  }
+  componentWillUnmount() { clearInterval(this.timer); }
+  renderVals() {
+    var self = this, s = this.state;
+    var accent = this.props.accent ?? '#FFB020';
+    var red = '#FF4D4D';
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var fmt = function (min) { min = Math.max(0, Math.min(1439, min)); return pad(Math.floor(min / 60)) + ':' + pad(min % 60); };
+    var parse = function (t) { if (!t || t.indexOf(':') < 0) return NaN; var p = t.split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); };
+    var d = new Date(s.now);
+    var nowSec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+    var blocks = s.blocks.slice().sort(function (a, b) { return a.start - b.start; });
+    var cur = null, next = null;
+    for (var i = 0; i < blocks.length; i++) {
+      var b = blocks[i];
+      if (!cur && b.start * 60 <= nowSec && nowSec < b.end * 60) cur = b;
+      if (!next && b.start * 60 > nowSec) next = b;
+    }
+    var left = 0, total = 1, title = '오늘 남은 블록 없음', statusLabel = 'IDLE', subLabel = '편집해서 블록을 추가하세요', range = '--:--';
+    if (cur) {
+      left = cur.end * 60 - nowSec; total = (cur.end - cur.start) * 60; title = cur.title;
+      statusLabel = 'NOW'; subLabel = '이 시간에 반드시 끝낼 것'; range = fmt(cur.start) + '–' + fmt(cur.end);
+    } else if (next) {
+      left = next.start * 60 - nowSec; total = Math.max(left, 1); title = next.title;
+      statusLabel = 'NEXT'; subLabel = '다음 블록 시작까지'; range = fmt(next.start) + '–' + fmt(next.end);
+    }
+    var urgent = !!cur && left < 300;
+    var hh = Math.floor(left / 3600), mm = Math.floor((left % 3600) / 60), ss = left % 60;
+    var remaining = (hh > 0 ? hh + ':' + pad(mm) : pad(mm)) + ':' + pad(ss);
+    var barColor = cur ? (urgent ? red : accent) : '#6b7079';
+    var toPct = function (min) { return Math.max(0, Math.min(100, (min - 360) / 1080 * 100)); };
+    var afterCur = cur ? blocks.filter(function (b) { return b.start >= cur.end; })[0] : next;
+    var expanded = s.hover && !s.open;
+    var tag = function (b) {
+      if (b === cur) return { tag: '진행 중 · ' + remaining, bg: '#1f1a0e', border: accent, timeColor: accent, titleColor: '#ffffff', tagBg: accent, tagColor: '#111111' };
+      if (b.end * 60 <= nowSec) return { tag: '지남', bg: '#15171a', border: '#1f2125', timeColor: '#6b7079', titleColor: '#8d929b', tagBg: '#1f2125', tagColor: '#8d929b' };
+      return { tag: '대기', bg: '#17191c', border: '#26282d', timeColor: '#a9adb5', titleColor: '#e6e7ea', tagBg: '#26282d', tagColor: '#a9adb5' };
+    };
+    var lastEnd = blocks.length ? blocks[blocks.length - 1].end : Math.floor(nowSec / 60);
+    var draftStart = s.draft.start || fmt(Math.max(lastEnd + 10, Math.ceil(nowSec / 60)));
+    var draftEnd = s.draft.end || fmt(parse(draftStart) + 60);
+    var setDraft = function (k) { return function (e) { var o = Object.assign({}, s.draft, { start: draftStart, end: draftEnd }); o[k] = e.target.value; self.setState({ draft: o, error: '' }); }; };
+    return {
+      collapsed: !expanded,
+      expanded: expanded,
+      open: s.open,
+      islandW: expanded ? 460 : 300,
+      islandH: expanded ? 200 : 32,
+      islandR: expanded ? '0 0 22px 22px' : '0 0 14px 14px',
+      title: title,
+      remaining: remaining,
+      remainPct: Math.max(0, Math.min(100, left / total * 100)).toFixed(2),
+      barColor: barColor,
+      digitColor: urgent ? red : '#ffffff',
+      statusLabel: statusLabel,
+      subLabel: subLabel,
+      rangeLabel: range,
+      nextTitle: afterCur ? afterCur.title : '없음',
+      nowLabel: fmt(Math.floor(nowSec / 60)),
+      nowPct: toPct(nowSec / 60).toFixed(2),
+      dayBlocks: blocks.map(function (b) { return { left: toPct(b.start), width: Math.max(0.4, toPct(b.end) - toPct(b.start)), color: b === cur ? barColor : (b.end * 60 <= nowSec ? '#2c313b' : '#4a5163') }; }),
+      rows: blocks.map(function (b) {
+        var t = tag(b);
+        t.range = fmt(b.start) + '–' + fmt(b.end);
+        t.title = b.title;
+        t.remove = function () { self.setState({ blocks: s.blocks.filter(function (x) { return x.id !== b.id; }) }); };
+        return t;
+      }),
+      empty: blocks.length === 0,
+      blockCount: blocks.length,
+      draftStart: draftStart,
+      draftEnd: draftEnd,
+      draftTitle: s.draft.title,
+      hasError: !!s.error,
+      error: s.error,
+      setStart: setDraft('start'),
+      setEnd: setDraft('end'),
+      setTitle: setDraft('title'),
+      addBlock: function () {
+        var a = parse(draftStart), z = parse(draftEnd), t = (s.draft.title || '').trim();
+        if (!t) { self.setState({ error: '할 일을 입력하세요.' }); return; }
+        if (isNaN(a) || isNaN(z) || z <= a) { self.setState({ error: '종료 시간은 시작 시간보다 늦어야 해요.' }); return; }
+        var clash = s.blocks.some(function (x) { return a < x.end && z > x.start; });
+        if (clash) { self.setState({ error: '다른 블록과 시간이 겹쳐요.' }); return; }
+        var nb = { id: self.nextId++, start: a, end: z, title: t };
+        self.setState({ blocks: s.blocks.concat([nb]), draft: { start: '', end: '', title: '' }, error: '' });
+      },
+      hoverOn: function () { self.setState({ hover: true }); },
+      hoverOff: function () { self.setState({ hover: false }); },
+      openSettings: function () { self.setState({ open: true, hover: false }); },
+      closeSettings: function () { self.setState({ open: false }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

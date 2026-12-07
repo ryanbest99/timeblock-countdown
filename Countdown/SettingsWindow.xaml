@@ -1,0 +1,431 @@
+<Window x:Class="Countdown.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:Countdown.Core;assembly=Countdown.Core"
+        Title="오늘의 타임블록"
+        Width="820" MaxHeight="620" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen" WindowStyle="None"
+        ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" Language="ko-KR"
+        KeyboardNavigation.TabNavigation="Cycle"
+        Loaded="OnLoaded" PreviewKeyDown="OnPreviewKeyDown">
+    <Window.Resources>
+        <FontFamily x:Key="InterfaceFont">Noto Sans KR, Malgun Gothic, Segoe UI</FontFamily>
+        <FontFamily x:Key="NumberFont">JetBrains Mono, Cascadia Mono, Consolas</FontFamily>
+        <SolidColorBrush x:Key="Accent" Color="#FFB020" />
+        <SolidColorBrush x:Key="PrimaryText" Color="#F2F2F2" />
+        <SolidColorBrush x:Key="SecondaryText" Color="#A9ADB5" />
+        <SolidColorBrush x:Key="MutedText" Color="#8D929B" />
+
+        <Style TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource InterfaceFont}" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryText}" />
+        </Style>
+
+        <Style x:Key="InputLabel" TargetType="Label">
+            <Setter Property="FontFamily" Value="{StaticResource InterfaceFont}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryText}" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+
+        <Style x:Key="SettingsInput" TargetType="TextBox">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="FontFamily" Value="{StaticResource InterfaceFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="CaretBrush" Value="White" />
+            <Setter Property="SelectionBrush" Value="{StaticResource Accent}" />
+            <Setter Property="Background" Value="#111215" />
+            <Setter Property="BorderBrush" Value="#33363D" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="11,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border CornerRadius="8" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Hidden"
+                                          Focusable="False" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="SettingsButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontFamily" Value="{StaticResource InterfaceFont}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder" CornerRadius="8"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="{TemplateBinding Padding}"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{StaticResource Accent}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.78" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CloseButton" TargetType="Button" BasedOn="{StaticResource SettingsButton}">
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#26282D" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="DeleteButton" TargetType="Button" BasedOn="{StaticResource SettingsButton}">
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#2E1515" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="AddButton" TargetType="Button" BasedOn="{StaticResource SettingsButton}">
+            <Setter Property="Background" Value="{StaticResource Accent}" />
+            <Setter Property="Foreground" Value="#111111" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#FFD27A" />
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="Background" Value="#FFD27A" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <DataTemplate x:Key="BlockRow">
+            <Border x:Name="RowBorder" Margin="0,0,0,8" Padding="16,10,10,10"
+                    Background="#17191C" BorderBrush="#26282D" BorderThickness="1" CornerRadius="10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="108" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="Range" Text="{Binding Block.RangeLabel}" VerticalAlignment="Center"
+                               FontFamily="{StaticResource NumberFont}" FontSize="13" Foreground="{StaticResource SecondaryText}" />
+                    <TextBlock x:Name="BlockTitle" Grid.Column="1" Margin="16,0" VerticalAlignment="Center"
+                               Text="{Binding Block.Title}" ToolTip="{Binding Block.Title}"
+                               TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="Bold" Foreground="#E6E7EA" />
+                    <Border x:Name="StatusBadge" Grid.Column="2" Padding="8,4" VerticalAlignment="Center"
+                            CornerRadius="6" Background="#26282D">
+                        <TextBlock x:Name="StatusText" Text="{Binding StatusText}"
+                                   FontSize="11" Foreground="{StaticResource SecondaryText}" />
+                    </Border>
+                    <Button Grid.Column="3" Width="36" Height="36" Margin="16,0,0,0"
+                            Style="{StaticResource DeleteButton}" Tag="{Binding Block.Id}"
+                            AutomationProperties.Name="{Binding DeleteLabel}" ToolTip="블록 삭제"
+                            Click="OnDeleteClick">
+                        <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource SecondaryText}"
+                              StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Data="M 3,6 H 21 M 8,6 V 4 H 16 V 6 M 19,6 L 18,20 H 6 L 5,6" />
+                    </Button>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static core:BlockStatus.Active}">
+                    <Setter TargetName="RowBorder" Property="Background" Value="#1F1A0E" />
+                    <Setter TargetName="RowBorder" Property="BorderBrush" Value="{StaticResource Accent}" />
+                    <Setter TargetName="Range" Property="Foreground" Value="{StaticResource Accent}" />
+                    <Setter TargetName="BlockTitle" Property="Foreground" Value="White" />
+                    <Setter TargetName="StatusBadge" Property="Background" Value="{StaticResource Accent}" />
+                    <Setter TargetName="StatusText" Property="Foreground" Value="#111111" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="{x:Static core:BlockStatus.Past}">
+                    <Setter TargetName="RowBorder" Property="Background" Value="#15171A" />
+                    <Setter TargetName="RowBorder" Property="BorderBrush" Value="#1F2125" />
+                    <Setter TargetName="Range" Property="Foreground" Value="#6B7079" />
+                    <Setter TargetName="BlockTitle" Property="Foreground" Value="{StaticResource MutedText}" />
+                    <Setter TargetName="StatusBadge" Property="Background" Value="#1F2125" />
+                    <Setter TargetName="StatusText" Property="Foreground" Value="{StaticResource MutedText}" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border Background="#111215" BorderBrush="#2A2D33" BorderThickness="1" CornerRadius="12">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="44" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Border Background="#0B0C0E" BorderBrush="#1F2125" BorderThickness="0,0,0,1"
+                    CornerRadius="11,11,0,0" Padding="18,0,8,0" MouseLeftButtonDown="OnHeaderMouseDown">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Width="44" Height="32" VerticalAlignment="Center"
+                            Style="{StaticResource CloseButton}" AutomationProperties.Name="닫기"
+                            ToolTip="닫기 (Esc)" Click="OnCloseClick">
+                        <Path Width="12" Height="12" Stretch="Uniform" Stroke="#D6D8DC" StrokeThickness="1.8"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 1,1 L 11,11 M 11,1 L 1,11" />
+                    </Button>
+                    <TextBlock Text="Countdown · 설정" FontSize="12" Foreground="{StaticResource SecondaryText}"
+                               VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <Border x:Name="AlarmBanner" Grid.Row="1" Visibility="Collapsed" Padding="28,8"
+                    Background="#1F1A0E" BorderBrush="{StaticResource Accent}" BorderThickness="0,0,0,1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="AlarmTitle" Margin="0,0,12,0" VerticalAlignment="Center"
+                               FontSize="13" FontWeight="Bold" Foreground="{StaticResource Accent}"
+                               TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Assertive" />
+                    <Button x:Name="AlarmStop" Grid.Column="1" Width="72" Height="32" Style="{StaticResource AddButton}"
+                            Content="Stop" AutomationProperties.Name="완료 알림 중지" Click="OnAlarmStopClick" />
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Focusable="False">
+                <ScrollViewer.Resources>
+                    <Style TargetType="RepeatButton">
+                        <Setter Property="Focusable" Value="False" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="RepeatButton">
+                                    <Border Background="Transparent" />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                    <Style TargetType="ScrollBar">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ScrollBar">
+                                    <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True">
+                                        <Track.DecreaseRepeatButton>
+                                            <RepeatButton Command="{x:Static ScrollBar.PageUpCommand}" />
+                                        </Track.DecreaseRepeatButton>
+                                        <Track.Thumb>
+                                            <Thumb Focusable="False">
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border Margin="2,1" Background="#4A5163" CornerRadius="4" />
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Track.Thumb>
+                                        <Track.IncreaseRepeatButton>
+                                            <RepeatButton Command="{x:Static ScrollBar.PageDownCommand}" />
+                                        </Track.IncreaseRepeatButton>
+                                    </Track>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ScrollViewer.Resources>
+                <StackPanel Margin="28,24">
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="오늘의 타임블록" FontSize="22" FontWeight="Bold"
+                                   AutomationProperties.HeadingLevel="Level1" />
+                        <TextBlock x:Name="BlockCount" Grid.Column="1" Margin="16,0,0,2" HorizontalAlignment="Right"
+                                   VerticalAlignment="Bottom" FontSize="12" Foreground="{StaticResource MutedText}"
+                                   Text="0개 블록 · 수정하면 상단 타이머에 바로 반영" TextTrimming="CharacterEllipsis" />
+                    </Grid>
+
+                    <Border Margin="0,0,0,16" Background="#1A1C20" CornerRadius="12" Padding="16,12">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="72" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Margin="0,0,12,0">
+                                    <TextBox x:Name="QuickTitle" Height="36" Style="{StaticResource SettingsInput}"
+                                             AutomationProperties.Name="즉시 타이머 할 일"
+                                             TextChanged="OnQuickInputChanged" PreviewKeyDown="OnQuickInputPreviewKeyDown" />
+                                    <TextBlock Text="할 일 입력 (선택)" Margin="12,0,8,0" VerticalAlignment="Center"
+                                               IsHitTestVisible="False" FontSize="13" Foreground="{StaticResource MutedText}"
+                                               TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=QuickTitle}" Value="">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                                <TextBlock x:Name="QuickRemaining" Grid.Column="1" Margin="0,0,12,0"
+                                           Visibility="Collapsed" VerticalAlignment="Center"
+                                           FontFamily="{StaticResource NumberFont}" FontSize="16" FontWeight="Bold"
+                                           Foreground="{StaticResource Accent}"
+                                           AutomationProperties.HelpText="즉시 타이머 남은 시간" />
+                                <StackPanel x:Name="QuickDuration" Grid.Column="1" Orientation="Horizontal">
+                                    <TextBox x:Name="QuickMinutes" Width="66" Height="36" Text="25"
+                                             Style="{StaticResource SettingsInput}" FontFamily="{StaticResource NumberFont}"
+                                             InputMethod.IsInputMethodEnabled="False" AutomationProperties.Name="즉시 타이머 시간(분)"
+                                             TextChanged="OnQuickInputChanged" PreviewKeyDown="OnQuickInputPreviewKeyDown" />
+                                    <TextBlock Text="분" Margin="8,0,12,0" VerticalAlignment="Center"
+                                               FontSize="12" Foreground="{StaticResource SecondaryText}" />
+                                </StackPanel>
+                                <Button x:Name="QuickStart" Grid.Column="2" Height="36" Style="{StaticResource AddButton}"
+                                        Content="Start" AutomationProperties.Name="즉시 타이머 시작" Click="OnQuickStartClick" />
+                                <Button x:Name="QuickStop" Grid.Column="2" Height="36" Visibility="Collapsed"
+                                        Style="{StaticResource CloseButton}" Background="#26282D" Foreground="{StaticResource PrimaryText}"
+                                        Content="중지" AutomationProperties.Name="즉시 타이머 중지" Click="OnQuickStopClick" />
+                            </Grid>
+                            <TextBlock x:Name="QuickError" Visibility="Collapsed" Margin="0,8,0,0"
+                                       AutomationProperties.LiveSetting="Polite"
+                                       FontSize="12" Foreground="#FF8A8A" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock x:Name="StorageError" Visibility="Collapsed" Margin="0,0,0,16"
+                               AutomationProperties.LiveSetting="Polite"
+                               FontSize="12" Foreground="#FF8A8A" TextWrapping="Wrap" />
+
+                    <Grid x:Name="EmptyState">
+                        <Rectangle RadiusX="10" RadiusY="10" Stroke="#33363D" StrokeDashArray="4,3" />
+                        <TextBlock Margin="16,24" Text="아직 블록이 없어요. 아래에서 첫 블록을 추가하세요."
+                                   Foreground="{StaticResource MutedText}" FontSize="13"
+                                   TextWrapping="Wrap" TextAlignment="Center" />
+                    </Grid>
+                    <ItemsControl x:Name="BlockList" ItemTemplate="{StaticResource BlockRow}" />
+
+                    <Border Margin="0,16,0,0" Background="#1A1C20" CornerRadius="12" Padding="16">
+                        <StackPanel>
+                            <TextBlock Text="새 블록 추가" FontSize="13" FontWeight="Bold" Margin="0,0,0,8" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="104" />
+                                    <ColumnDefinition Width="104" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,10,0" VerticalAlignment="Bottom">
+                                    <Label Content="시작" Target="{Binding ElementName=StartInput}" Style="{StaticResource InputLabel}" />
+                                    <TextBox x:Name="StartInput" Style="{StaticResource SettingsInput}"
+                                             FontFamily="{StaticResource NumberFont}" ToolTip="24시간 형식 HH:mm"
+                                             InputMethod.IsInputMethodEnabled="False" TextChanged="OnInputChanged" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Bottom">
+                                    <Label Content="종료" Target="{Binding ElementName=EndInput}" Style="{StaticResource InputLabel}" />
+                                    <TextBox x:Name="EndInput" Style="{StaticResource SettingsInput}"
+                                             FontFamily="{StaticResource NumberFont}" ToolTip="다음 날 00:15는 24:15로 입력"
+                                             AutomationProperties.HelpText="다음 날 00:15는 24:15로 입력"
+                                             InputMethod.IsInputMethodEnabled="False" TextChanged="OnInputChanged" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Bottom">
+                                    <Label Content="이 시간에 반드시 할 일" Target="{Binding ElementName=TitleInput}"
+                                           Style="{StaticResource InputLabel}" />
+                                    <Grid>
+                                        <TextBox x:Name="TitleInput" Style="{StaticResource SettingsInput}"
+                                                 TextChanged="OnInputChanged" />
+                                        <TextBlock Text="예: 회고 글 쓰기" Margin="12,0,8,0" VerticalAlignment="Center"
+                                                   IsHitTestVisible="False" FontSize="13" Foreground="{StaticResource MutedText}"
+                                                   TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Text, ElementName=TitleInput}" Value="">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Grid>
+                                </StackPanel>
+                                <Button Grid.Column="3" Height="40" Padding="18,0" VerticalAlignment="Bottom"
+                                        Style="{StaticResource AddButton}" Content="추가" IsDefault="True" Click="OnAddClick" />
+                            </Grid>
+                            <TextBlock Text="다음 날 00:15에 끝나면 종료에 24:15를 입력하세요."
+                                       Margin="0,6,0,0" FontSize="11" Foreground="{StaticResource SecondaryText}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="InputError" Visibility="Collapsed" Margin="0,8,0,0"
+                                       AutomationProperties.LiveSetting="Polite"
+                                       FontSize="12" Foreground="#FF8A8A" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border x:Name="UpdateFooter" Grid.Row="3" Visibility="Collapsed"
+                    Background="#0B0C0E" BorderBrush="#1F2125" BorderThickness="0,1,0,0"
+                    CornerRadius="0,0,11,11" Padding="28,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="InstalledVersion" FontSize="11"
+                                   Foreground="{StaticResource MutedText}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="UpdateStatus" Margin="0,2,0,0" FontSize="12"
+                                   Foreground="{StaticResource SecondaryText}" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                   AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                    <Button x:Name="UpdateCheck" Grid.Column="1" Height="32" Padding="12,0" VerticalAlignment="Center"
+                            BorderBrush="#33363D" Foreground="{StaticResource PrimaryText}"
+                            FontSize="12" Content="업데이트 확인" Click="OnCheckForUpdateClick">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource CloseButton}">
+                                <Style.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="Opacity" Value="0.5" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button x:Name="UpdateApply" Grid.Column="2" Height="32" Padding="12,0" Margin="8,0,0,0"
+                            VerticalAlignment="Center" Visibility="Collapsed" Style="{StaticResource AddButton}"
+                            FontSize="12" Content="업데이트하고 다시 시작" Click="OnApplyUpdateClick" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
