@@ -29,7 +29,7 @@ public sealed class JsonScheduleStore(string? directoryPath = null)
             return ScheduleSnapshot.Empty;
 
         var blocks = JsonSerializer.Deserialize<TimeBlock[]>(contents.AsSpan(), JsonOptions)
-            ?? throw new InvalidDataException("일정 목록이 비어 있는 JSON 값입니다.");
+            ?? throw new InvalidDataException(CoreText.Get("NullScheduleData"));
         var ids = new HashSet<Guid>();
         for (var index = 0; index < blocks.Length; index++)
         {
@@ -38,7 +38,7 @@ public sealed class JsonScheduleStore(string? directoryPath = null)
                 || string.IsNullOrWhiteSpace(block.Title)
                 || (block.EndsNextDay ? date == DateOnly.MaxValue || block.End > block.Start : block.End <= block.Start)
                 || block.Start.Ticks % TimeSpan.TicksPerMinute != 0 || block.End.Ticks % TimeSpan.TicksPerMinute != 0)
-                throw new InvalidDataException("일정에 잘못된 ID, 제목 또는 시각이 있습니다.");
+                throw new InvalidDataException(CoreText.Get("InvalidScheduleData"));
 
             blocks[index] = block with { OriginDate = date };
         }
@@ -47,7 +47,7 @@ public sealed class JsonScheduleStore(string? directoryPath = null)
         for (var index = 1; index < blocks.Length; index++)
         {
             if (blocks[index - 1].EndsNextDay || blocks[index].Start < blocks[index - 1].End)
-                throw new InvalidDataException("일정 파일에 시간이 겹치는 블록이 있습니다.");
+                throw new InvalidDataException(CoreText.Get("OverlappingScheduleData"));
         }
 
         return new(Array.AsReadOnly(blocks), contents);
@@ -61,7 +61,7 @@ public sealed class JsonScheduleStore(string? directoryPath = null)
         try
         {
             if (!gate.WaitOne(TimeSpan.FromSeconds(2)))
-                throw new IOException("다른 앱 인스턴스가 저장 중입니다. 잠시 후 다시 시도하세요.");
+                throw new IOException(CoreText.Get("ScheduleWriteBusy"));
         }
         catch (AbandonedMutexException)
         {
@@ -85,7 +85,7 @@ public sealed class JsonScheduleStore(string? directoryPath = null)
         var existingContents = ReadIfPresent(path);
         if ((existingContents is null) != (expectedContents is null)
             || !existingContents.AsSpan().SequenceEqual(expectedContents))
-            throw new IOException("일정 파일이 변경되었습니다. 앱을 다시 열어 최신 일정을 불러오세요.");
+            throw new IOException(CoreText.Get("ScheduleFileChanged"));
 
         var contents = JsonSerializer.SerializeToUtf8Bytes(blocks, JsonOptions);
         WriteAtomically(path, contents, existingContents is not null);

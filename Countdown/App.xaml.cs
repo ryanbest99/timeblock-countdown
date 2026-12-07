@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -35,6 +36,10 @@ public partial class App : Application
     [STAThread]
     private static void Main()
     {
+        var displayCulture = CultureInfo.GetCultureInfo("en-US");
+        CultureInfo.DefaultThreadCurrentUICulture = displayCulture;
+        CultureInfo.CurrentUICulture = displayCulture;
+
         VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
 
         var app = new App();
@@ -57,7 +62,7 @@ public partial class App : Application
         }
         catch (InvalidOperationException error)
         {
-            MessageBox.Show($"Countdown을 시작하지 못했습니다.\n\n{error.Message}", "Countdown",
+            MessageBox.Show(UiText.Format("AppStartupFailed", error.Message), "Countdown",
                 MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
             return;
@@ -143,7 +148,7 @@ public partial class App : Application
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
         {
-            throw new InvalidOperationException($"설치판의 실행 상태를 확인하지 못했습니다. {error.Message}", error);
+            throw new InvalidOperationException(UiText.Format("AppInstalledInstanceCheckFailed", error.Message), error);
         }
         finally
         {
@@ -265,7 +270,7 @@ public partial class App : Application
 
         var status = updates.Status;
         if (updates.CanApply && countdownActive)
-            status += " 타이머와 완료 알림이 끝나면 설치할 수 있습니다.";
+            status = UiText.Format("AppUpdateWaitingForTimer", status);
 
         settings.RenderUpdates(updates.Version, status, updates.CanCheck, updates.CanApply && !countdownActive);
     }

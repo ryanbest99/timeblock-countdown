@@ -32,6 +32,7 @@ public partial class WidgetWindow : Window
     public WidgetWindow()
     {
         InitializeComponent();
+        Language = UiText.XamlLanguage;
         ApplyScreenWidth(SystemParameters.PrimaryScreenWidth);
         Left = (SystemParameters.PrimaryScreenWidth - Width) / 2;
         Top = 0;
@@ -73,13 +74,13 @@ public partial class WidgetWindow : Window
         bool readFailed, QuickCountdownState? quick, string? completedTitle = null)
     {
         alarmActive = completedTitle is not null;
-        var title = completedTitle ?? quick?.Title ?? (readFailed ? "일정을 읽지 못했습니다" : state.Title);
+        var title = completedTitle ?? quick?.Title ?? (readFailed ? UiText.Get("WidgetScheduleUnavailable") : state.Title);
         var scheduleBar = state.Status == CountdownStatus.Now ? (state.IsUrgent ? Urgent : Active) : Inactive;
         var urgent = alarmActive || (quick?.IsUrgent ?? state.IsUrgent);
         var bar = quick is null && !alarmActive ? scheduleBar : (urgent ? Urgent : Active);
         var digits = urgent ? Urgent : Brushes.White;
         var remaining = alarmActive ? "00:00" : quick?.RemainingText ?? state.RemainingText;
-        CompactTitle.Text = alarmActive ? $"완료 · {title}" : title;
+        CompactTitle.Text = alarmActive ? UiText.Format("WidgetAlarmTitle", title) : title;
         ExpandedTitle.Text = title;
         CompactDot.Fill = ExpandedDot.Fill = bar;
         CompactDigits.Text = ExpandedDigits.Text = remaining;
@@ -87,28 +88,30 @@ public partial class WidgetWindow : Window
         CompactBar.Value = ExpandedBar.Value = alarmActive ? 0 : quick?.RemainingFraction ?? state.RemainingFraction;
         CompactBar.Foreground = ExpandedBar.Foreground = bar;
 
-        NextTitle.Text = $"다음: {state.Next?.Title ?? "없음"}";
+        NextTitle.Text = UiText.Format("WidgetNextTitle", state.Next?.Title ?? UiText.Get("WidgetNextNone"));
         if (alarmActive)
         {
-            StatusRange.Text = "완료";
-            Subtitle.Text = "클릭해서 알림음 중지";
+            StatusRange.Text = UiText.Get("WidgetAlarmStatus");
+            Subtitle.Text = UiText.Get("WidgetAlarmHint");
         }
         else
         {
-            StatusRange.Text = quick is not null ? "NOW · 즉시 시작"
-                : $"{state.Status.ToString().ToUpperInvariant()} · {state.RangeLabel}";
-            Subtitle.Text = quick is not null ? "종료까지" : readFailed ? "설정에서 오류 확인" : state.Status switch
+            var (statusKey, subtitleKey) = state.Status switch
             {
-                CountdownStatus.Now => "이 시간에 반드시 끝낼 것",
-                CountdownStatus.Next => "다음 블록 시작까지",
-                _ => "편집해서 블록을 추가하세요"
+                CountdownStatus.Now => ("WidgetStatusNow", "WidgetSubtitleNow"),
+                CountdownStatus.Next => ("WidgetStatusNext", "WidgetSubtitleNext"),
+                _ => ("WidgetStatusIdle", "WidgetSubtitleIdle")
             };
+            StatusRange.Text = quick is not null ? UiText.Get("WidgetQuickStatus")
+                : UiText.Format("WidgetScheduleStatus", UiText.Get(statusKey), state.RangeLabel);
+            Subtitle.Text = UiText.Get(quick is not null ? "WidgetQuickSubtitle" : readFailed ? "WidgetScheduleErrorHint" : subtitleKey);
         }
 
         currentTime = now.ToString("HH:mm", CultureInfo.InvariantCulture);
         UpdateNowLabel();
         Timeline.Update(blocks, state, now, scheduleBar);
-        AutomationProperties.SetName(Surface, alarmActive ? $"알림음 중지, {title} 완료" : $"오늘의 타임블록 열기, {title}, {remaining}");
+        AutomationProperties.SetName(Surface, alarmActive ? UiText.Format("WidgetAlarmStopName", title)
+            : UiText.Format("WidgetOpenSettingsStatus", title, remaining));
     }
 
     internal void ApplyScreenWidth(double widthDip)
@@ -145,9 +148,9 @@ public partial class WidgetWindow : Window
 
     private void UpdateNowLabel()
     {
-        NowLabel.Text = alarmActive || widths.Expanded < StackedLayoutWidth
-            ? $"현재 {currentTime}"
-            : $"현재 {currentTime} · 클릭해서 편집";
+        NowLabel.Text = UiText.Format(alarmActive || widths.Expanded < StackedLayoutWidth
+            ? "WidgetTimelineNow"
+            : "WidgetTimelineNowWithHint", currentTime);
     }
 
     private void Surface_MouseEnter(object sender, MouseEventArgs e)

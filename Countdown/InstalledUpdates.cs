@@ -19,7 +19,7 @@ internal sealed class InstalledUpdates(string version, IVelopackLocator locator)
 
     public event Action? Changed;
     public string Version { get; } = version;
-    public string Status { get; private set; } = "업데이트 확인 대기 중";
+    public string Status { get; private set; } = UiText.Get("UpdatesWaiting");
     public bool CanCheck => !disposed && !busy && ready is null;
     public bool CanApply => !disposed && !busy && ready is not null;
 
@@ -29,7 +29,7 @@ internal sealed class InstalledUpdates(string version, IVelopackLocator locator)
             return;
 
         busy = true;
-        SetStatus("업데이트 확인 중…");
+        SetStatus(UiText.Get("UpdatesChecking"));
         var token = lifetime.Token;
 
         try
@@ -50,11 +50,11 @@ internal sealed class InstalledUpdates(string version, IVelopackLocator locator)
             token.ThrowIfCancellationRequested();
             if (update is null)
             {
-                Status = "최신 버전을 사용 중입니다.";
+                Status = UiText.Get("UpdatesCurrent");
                 return;
             }
 
-            SetStatus($"{update.TargetFullRelease.Version} 다운로드 중…");
+            SetStatus(UiText.Format("UpdatesDownloading", update.TargetFullRelease.Version));
             await Task.Run(() => updateManager.DownloadUpdatesAsync(update, cancelToken: token), token);
             token.ThrowIfCancellationRequested();
             SetReady(update.TargetFullRelease);
@@ -65,7 +65,7 @@ internal sealed class InstalledUpdates(string version, IVelopackLocator locator)
         }
         catch (Exception error)
         {
-            Status = $"업데이트 확인 또는 다운로드에 실패했습니다. {error.Message}";
+            Status = UiText.Format("UpdatesCheckFailed", error.Message);
         }
         finally
         {
@@ -81,7 +81,7 @@ internal sealed class InstalledUpdates(string version, IVelopackLocator locator)
             return false;
 
         busy = true;
-        SetStatus("업데이트를 설치하고 Countdown을 다시 시작합니다…");
+        SetStatus(UiText.Get("UpdatesRestarting"));
         try
         {
             manager.ApplyUpdatesAndRestart(ready);
@@ -90,7 +90,7 @@ internal sealed class InstalledUpdates(string version, IVelopackLocator locator)
         catch (Exception error)
         {
             busy = false;
-            SetStatus($"업데이트 설치를 시작하지 못했습니다. {error.Message}");
+            SetStatus(UiText.Format("UpdatesInstallFailed", error.Message));
             return false;
         }
     }
@@ -112,7 +112,7 @@ internal sealed class InstalledUpdates(string version, IVelopackLocator locator)
         using var reader = new StringReader(config.TrimStart('\uFEFF'));
         var sourceText = reader.ReadLine()?.Trim();
         if (string.IsNullOrEmpty(sourceText) || reader.ReadLine() is not null)
-            throw new InvalidDataException("update-source.txt에 업데이트 주소를 한 줄로 입력해야 합니다.");
+            throw new InvalidDataException(UiText.Get("UpdatesInvalidSourceFile"));
 
         IUpdateSource source;
         if (GitHubRepository.IsMatch(sourceText) && Path.GetFileName(sourceText) is not ("." or ".."))
@@ -126,7 +126,7 @@ internal sealed class InstalledUpdates(string version, IVelopackLocator locator)
         }
         else
         {
-            throw new InvalidDataException("업데이트 주소는 공개 GitHub 저장소 주소 또는 로컬 폴더의 절대 경로여야 합니다.");
+            throw new InvalidDataException(UiText.Get("UpdatesInvalidSource"));
         }
 
         return new UpdateManager(source, locator: locator);
@@ -135,7 +135,7 @@ internal sealed class InstalledUpdates(string version, IVelopackLocator locator)
     private void SetReady(VelopackAsset package)
     {
         ready = package;
-        Status = $"{package.Version} 업데이트를 설치할 수 있습니다.";
+        Status = UiText.Format("UpdatesReady", package.Version);
     }
 
     private void SetStatus(string status)

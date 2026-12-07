@@ -74,7 +74,7 @@ public static class CountdownRules
                 FormatRemaining(seconds), 1, false, nowFraction);
         }
 
-        return new(CountdownStatus.Idle, null, null, "오늘 남은 블록 없음", "--:--", "00:00", 0, false, nowFraction);
+        return new(CountdownStatus.Idle, null, null, CoreText.Get("NoRemainingBlocks"), "--:--", "00:00", 0, false, nowFraction);
     }
 
     public static double GetTimelineFraction(TimeOnly time) =>
@@ -96,32 +96,32 @@ public static class CountdownRules
         title = title.Trim();
         if (title.Length == 0)
         {
-            error = "할 일을 입력하세요.";
+            error = CoreText.Get("TitleRequired");
             return false;
         }
 
         if (!TryParseMinutes(startText, 23, out var start))
         {
-            error = "시작은 00:00부터 23:59까지 HH:mm 형식으로 입력하세요.";
+            error = CoreText.Get("InvalidStartTime");
             return false;
         }
 
         if (!TryParseMinutes(endText, 47, out var end))
         {
-            error = "종료는 HH:mm 형식으로 입력하세요. 다음 날 00:15는 24:15로 입력합니다.";
+            error = CoreText.Get("InvalidEndTime");
             return false;
         }
 
         if (end <= start)
         {
-            error = "종료 시간은 시작 시간보다 늦어야 해요. 다음 날 00:15는 24:15로 입력합니다.";
+            error = CoreText.Get("EndBeforeStart");
             return false;
         }
 
         const int minutesPerDay = 24 * 60;
         if (end - start > minutesPerDay)
         {
-            error = "블록 길이는 24시간 이하여야 해요.";
+            error = CoreText.Get("BlockDurationLimit");
             return false;
         }
 

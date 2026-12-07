@@ -30,7 +30,7 @@ public sealed class DaySchedule(JsonScheduleStore store)
         error = LoadError;
         if (Date is not { } date)
         {
-            error = "오늘의 일정을 아직 불러오지 못했습니다.";
+            error = CoreText.Get("ScheduleNotLoaded");
             return false;
         }
 
@@ -45,7 +45,7 @@ public sealed class DaySchedule(JsonScheduleStore store)
         var block = Blocks.FirstOrDefault(item => item.Id == id);
         if (Date is not { } date || block is null)
         {
-            error = LoadError ?? "삭제할 블록을 찾지 못했습니다.";
+            error = LoadError ?? CoreText.Get("BlockMissing");
             return false;
         }
 
@@ -79,7 +79,7 @@ public sealed class DaySchedule(JsonScheduleStore store)
         if (block.EndsNextDay)
         {
             if (date == DateOnly.MaxValue)
-                return "다음 날의 일정은 저장할 수 없어요.";
+                return CoreText.Get("FollowingDateUnavailable");
 
             if (block.End != TimeOnly.MinValue)
             {
@@ -90,7 +90,7 @@ public sealed class DaySchedule(JsonScheduleStore store)
         }
 
         if (Blocks.Concat(next.Blocks).Any(item => CountdownRules.Intersects(item, block, date)))
-            return "다른 블록과 시간이 겹쳐요.";
+            return CoreText.Get("BlockOverlap");
 
         var updated = today.Blocks.Append(block).OrderBy(item => item.Start).ToArray();
         today = store.Save(date, updated, today.Contents);
@@ -123,7 +123,7 @@ public sealed class DaySchedule(JsonScheduleStore store)
         }
         catch (Exception exception) when (IsStorageError(exception))
         {
-            error = $"일정 파일을 읽지 못했습니다. {exception.Message}{Environment.NewLine}{store.GetFilePath(date)}";
+            error = CoreText.Format("ScheduleReadFailure", exception.Message, Environment.NewLine, store.GetFilePath(date));
             return ScheduleSnapshot.Empty;
         }
     }
@@ -137,7 +137,7 @@ public sealed class DaySchedule(JsonScheduleStore store)
         }
         catch (Exception exception) when (IsStorageError(exception))
         {
-            error = $"일정 파일을 저장하지 못했습니다. {exception.Message}{Environment.NewLine}{store.GetFilePath(date)}";
+            error = CoreText.Format("ScheduleWriteFailure", exception.Message, Environment.NewLine, store.GetFilePath(date));
             return false;
         }
     }

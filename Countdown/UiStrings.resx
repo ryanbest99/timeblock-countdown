@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+
+  <data name="AppStartupFailed" xml:space="preserve">
+    <value>Could not start Countdown.&#10;&#10;{0}</value>
+  </data>
+  <data name="AppInstalledInstanceCheckFailed" xml:space="preserve">
+    <value>Could not check whether the installed app is running. {0}</value>
+  </data>
+  <data name="AppUpdateWaitingForTimer" xml:space="preserve">
+    <value>{0} Finish the active timer and dismiss any alarm before installing.</value>
+  </data>
+  <data name="UpdatesWaiting" xml:space="preserve">
+    <value>Ready to check for updates</value>
+  </data>
+  <data name="UpdatesChecking" xml:space="preserve">
+    <value>Checking for updates…</value>
+  </data>
+  <data name="UpdatesCurrent" xml:space="preserve">
+    <value>Countdown is up to date.</value>
+  </data>
+  <data name="UpdatesDownloading" xml:space="preserve">
+    <value>Downloading version {0}…</value>
+  </data>
+  <data name="UpdatesCheckFailed" xml:space="preserve">
+    <value>Could not check for or download updates. {0}</value>
+  </data>
+  <data name="UpdatesRestarting" xml:space="preserve">
+    <value>Installing the update and restarting Countdown…</value>
+  </data>
+  <data name="UpdatesInstallFailed" xml:space="preserve">
+    <value>Could not start the update. {0}</value>
+  </data>
+  <data name="UpdatesInvalidSourceFile" xml:space="preserve">
+    <value>Specify one update source on a single line in update-source.txt.</value>
+  </data>
+  <data name="UpdatesInvalidSource" xml:space="preserve">
+    <value>The update source must be a public GitHub repository URL or the absolute path to a local folder.</value>
+  </data>
+  <data name="UpdatesReady" xml:space="preserve">
+    <value>Version {0} is ready to install.</value>
+  </data>
+  <data name="InstanceStarting" xml:space="preserve">
+    <value>Another version of Countdown is starting. Try again in a moment.</value>
+  </data>
+  <data name="InstanceCheckFailed" xml:space="preserve">
+    <value>Could not check whether Countdown is running. {0}</value>
+  </data>
+  <data name="InstanceShutdownNotAcknowledged" xml:space="preserve">
+    <value>The app did not respond to the request to close.</value>
+  </data>
+  <data name="InstanceDidNotExit" xml:space="preserve">
+    <value>The app did not exit.</value>
+  </data>
+  <data name="InstanceCloseFailed" xml:space="preserve">
+    <value>Could not close the previous version of Countdown. Close the running widget and try again.&#10;{0}&#10;{1}</value>
+  </data>
+
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Today's time blocks</value>
+  </data>
+  <data name="SettingsHeader" xml:space="preserve">
+    <value>Countdown · Settings</value>
+  </data>
+  <data name="SettingsClose" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="SettingsCloseHint" xml:space="preserve">
+    <value>Close (Esc)</value>
+  </data>
+  <data name="SettingsDeleteHint" xml:space="preserve">
+    <value>Delete block</value>
+  </data>
+  <data name="SettingsDeleteName" xml:space="preserve">
+    <value>Delete {0}</value>
+  </data>
+  <data name="SettingsAlarmTitle" xml:space="preserve">
+    <value>Done · {0}</value>
+  </data>
+  <data name="SettingsAlarmStop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="SettingsAlarmStopName" xml:space="preserve">
+    <value>Stop completion alarm</value>
+  </data>
+  <data name="SettingsBlockCountSingular" xml:space="preserve">
+    <value>{0} block · Changes appear on the widget</value>
+  </data>
+  <data name="SettingsBlockCountPlural" xml:space="preserve">
+    <value>{0} blocks · Changes appear on the widget</value>
+  </data>
+  <data name="SettingsQuickTitleName" xml:space="preserve">
+    <value>Quick timer task</value>
+  </data>
+  <data name="SettingsQuickTitleHint" xml:space="preserve">
+    <value>Task title (optional)</value>
+  </data>
+  <data name="SettingsQuickRemainingHelp" xml:space="preserve">
+    <value>Time remaining on the quick timer</value>
+  </data>
+  <data name="SettingsQuickDurationName" xml:space="preserve">
+    <value>Quick timer duration in minutes</value>
+  </data>
+  <data name="SettingsMinutesUnit" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="SettingsQuickStart" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="SettingsQuickStartName" xml:space="preserve">
+    <value>Start quick timer</value>
+  </data>
+  <data name="SettingsQuickStop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="SettingsQuickStopName" xml:space="preserve">
+    <value>Stop quick timer</value>
+  </data>
+  <data name="SettingsEmptyBlocks" xml:space="preserve">
+    <value>No blocks yet. Add your first block below.</value>
+  </data>
+  <data name="SettingsAddHeading" xml:space="preserve">
+    <value>Add a block</value>
+  </data>
+  <data name="SettingsStartTime" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="SettingsEndTime" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="SettingsTimeHint" xml:space="preserve">
+    <value>24-hour time (HH:mm)</value>
+  </data>
+  <data name="SettingsOvernightHint" xml:space="preserve">
+    <value>For 00:15 the next day, enter 24:15.</value>
+  </data>
+  <data name="SettingsBlockTitle" xml:space="preserve">
+    <value>Task for this block</value>
+  </data>
+  <data name="SettingsBlockTitleHint" xml:space="preserve">
+    <value>e.g., Write a retrospective</value>
+  </data>
+  <data name="SettingsAdd" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="SettingsStatusActive" xml:space="preserve">
+    <value>In progress · {0}</value>
+  </data>
+  <data name="SettingsStatusPast" xml:space="preserve">
+    <value>Past</value>
+  </data>
+  <data name="SettingsStatusWaiting" xml:space="preserve">
+    <value>Upcoming</value>
+  </data>
+  <data name="SettingsVersion" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="SettingsUpdateCheck" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="SettingsUpdateApply" xml:space="preserve">
+    <value>Update and restart</value>
+  </data>
+  <data name="WidgetTitle" xml:space="preserve">
+    <value>Countdown widget</value>
+  </data>
+  <data name="WidgetOpenSettings" xml:space="preserve">
+    <value>Open today's time blocks</value>
+  </data>
+  <data name="WidgetOpenSettingsStatus" xml:space="preserve">
+    <value>Open today's time blocks, {0}, {1} remaining</value>
+  </data>
+  <data name="WidgetExit" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="WidgetScheduleUnavailable" xml:space="preserve">
+    <value>Schedule unavailable</value>
+  </data>
+  <data name="WidgetScheduleErrorHint" xml:space="preserve">
+    <value>See settings for details</value>
+  </data>
+  <data name="WidgetScheduleStatus" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="WidgetStatusNow" xml:space="preserve">
+    <value>NOW</value>
+  </data>
+  <data name="WidgetStatusNext" xml:space="preserve">
+    <value>NEXT</value>
+  </data>
+  <data name="WidgetStatusIdle" xml:space="preserve">
+    <value>IDLE</value>
+  </data>
+  <data name="WidgetSubtitleNow" xml:space="preserve">
+    <value>Time left in this block</value>
+  </data>
+  <data name="WidgetSubtitleNext" xml:space="preserve">
+    <value>Until the next block</value>
+  </data>
+  <data name="WidgetSubtitleIdle" xml:space="preserve">
+    <value>Add a block in settings</value>
+  </data>
+  <data name="WidgetQuickStatus" xml:space="preserve">
+    <value>NOW · Quick timer</value>
+  </data>
+  <data name="WidgetQuickSubtitle" xml:space="preserve">
+    <value>Time remaining</value>
+  </data>
+  <data name="WidgetNextTitle" xml:space="preserve">
+    <value>Next: {0}</value>
+  </data>
+  <data name="WidgetNextNone" xml:space="preserve">
+    <value>none</value>
+  </data>
+  <data name="WidgetAlarmTitle" xml:space="preserve">
+    <value>Done · {0}</value>
+  </data>
+  <data name="WidgetAlarmStatus" xml:space="preserve">
+    <value>DONE</value>
+  </data>
+  <data name="WidgetAlarmHint" xml:space="preserve">
+    <value>Click to stop alarm</value>
+  </data>
+  <data name="WidgetAlarmStopName" xml:space="preserve">
+    <value>Stop alarm. {0} is complete.</value>
+  </data>
+  <data name="WidgetTimelineNow" xml:space="preserve">
+    <value>Now {0}</value>
+  </data>
+  <data name="WidgetTimelineNowWithHint" xml:space="preserve">
+    <value>Now {0} · Click to edit</value>
+  </data>
+</root>

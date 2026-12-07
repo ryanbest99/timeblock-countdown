@@ -1,5 +1,7 @@
+using System.Globalization;
 using Countdown.Core;
 
+CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
 var date = new DateOnly(2026, 12, 6);
 var checks = new (string Name, Action Run)[]
 {
@@ -51,7 +53,7 @@ void CheckCountdown()
         && gap.RemainingText == "30:00", "exclusive end and gap countdown");
     var idle = CountdownRules.Calculate(blocks, At(11, 0));
     Require(idle.Status == CountdownStatus.Idle && idle.RemainingText == "00:00"
-        && idle.Title == "오늘 남은 블록 없음" && idle.RemainingFraction == 0, "idle after last block");
+        && idle.Title == "No blocks left today" && idle.RemainingFraction == 0, "idle after last block");
     Require(CountdownRules.GetBlockStatus(first, At(8, 0)) == BlockStatus.Waiting
         && CountdownRules.GetBlockStatus(first, At(9, 0)) == BlockStatus.Active
         && CountdownRules.GetBlockStatus(first, At(10, 0)) == BlockStatus.Past, "row state boundaries");
@@ -65,14 +67,14 @@ void CheckEdits() => WithStore(store =>
     var schedule = new DaySchedule(store);
     schedule.Refresh(date);
     Require(schedule.Blocks.Count == 0 && schedule.LoadError is null, "first run starts empty");
-    Require(!schedule.TryAdd("09:00", "10:00", "  ", out var titleError) && titleError!.Contains("할 일"), "empty title rejected");
+    Require(!schedule.TryAdd("09:00", "10:00", "  ", out var titleError) && titleError == "Enter a task title.", "empty title rejected");
     Require(!schedule.TryAdd("09:60", "10:00", "잘못된 분", out var formatError) && formatError!.Contains("HH:mm"),
         "out-of-range minutes rejected");
     Require(!schedule.TryAdd("24:00", "24:15", "시작 범위 초과", out _), "24:00 is invalid as a start time");
-    Require(!schedule.TryAdd("09:00", "09:00", "길이 없음", out var orderError) && orderError!.Contains("늦어야"),
+    Require(!schedule.TryAdd("09:00", "09:00", "길이 없음", out var orderError) && orderError!.Contains("later than the start time"),
         "non-positive duration rejected");
     Require(schedule.TryAdd("10:00", "11:00", "나중", out _), "add later block");
-    Require(!schedule.TryAdd("09:59", "10:30", "겹침", out var overlap) && overlap!.Contains("겹쳐"), "overlap rejected");
+    Require(!schedule.TryAdd("09:59", "10:30", "겹침", out var overlap) && overlap!.Contains("overlaps"), "overlap rejected");
     Require(schedule.TryAdd("09:00", "10:00", "  앞 블록  ", out _), "touching boundaries allowed");
     Require(schedule.TryAdd("00:00", "00:01", "자정", out _), "valid input before timeline start");
     Require(schedule.TryAdd("23:58", "23:59", "마지막 분", out _), "end at 23:59 allowed");
@@ -130,7 +132,7 @@ void CheckStorageFailures() => WithStore(store =>
     stale.Refresh(cleanDate);
     Require(first.TryAdd("09:00", "10:00", "먼저 저장", out _), "first instance saves");
     var winningBytes = File.ReadAllBytes(store.GetFilePath(cleanDate));
-    Require(!stale.TryAdd("10:00", "11:00", "오래된 목록", out var error) && error!.Contains("변경되었습니다"),
+    Require(!stale.TryAdd("10:00", "11:00", "오래된 목록", out var error) && error!.Contains("The schedule file changed"),
         "stale writer surfaces conflict");
     Require(stale.Blocks.Count == 0, "failed write leaves the in-memory schedule unchanged");
     var winningPath = store.GetFilePath(cleanDate);
@@ -140,7 +142,7 @@ void CheckStorageFailures() => WithStore(store =>
     {
         using var lockedFile = new FileStream(winningPath, FileMode.Open, FileAccess.Read, FileShare.Read);
         Require(!first.TryAdd("10:00", "11:00", "잠겨 있는 파일", out var lockedError)
-            && lockedError!.Contains("저장하지 못했습니다"), "locked destination reports a save error");
+            && lockedError!.Contains("Unable to save the schedule file"), "locked destination reports a save error");
         Require(first.Blocks.Count == 1, "failed replacement leaves the loaded schedule unchanged");
         Require(File.ReadAllBytes(winningPath).SequenceEqual(winningBytes), "failed replacement keeps the file bytes");
         Require(!Directory.EnumerateFiles(store.DirectoryPath, "*.tmp").Any(), "failed replacement removes temporary file");
@@ -220,7 +222,7 @@ void CheckMidnightValidation() => WithStore(store =>
     Require(later.TryAdd("00:15", "00:30", "자정 이후 일정", out _), "schedule next-day block before overnight entry");
 
     Require(!schedule.TryAdd("23:45", "24:16", "다음 날짜와 겹침", out var overlap)
-        && overlap!.Contains("겹쳐"), "reject overlap into tomorrow even from an editor opened before the other write");
+        && overlap!.Contains("overlaps"), "reject overlap into tomorrow even from an editor opened before the other write");
     Require(!schedule.TryAdd("23:45", "00:15", "명시되지 않은 날짜", out _), "same-day earlier end is invalid");
     Require(!schedule.TryAdd("23:58", "47:59", "24시간 초과", out _), "reject more than one day of duration");
     Require(!schedule.TryAdd("23:59", "24:60", "범위 초과", out _), "reject out-of-range extended minute");
@@ -228,7 +230,7 @@ void CheckMidnightValidation() => WithStore(store =>
     Require(schedule.TryAdd("23:45", "24:15", "다음 날짜와 인접", out _), "accept touching next-day boundary");
 
     Require(!later.TryAdd("00:00", "00:14", "이전 날짜와 겹침", out overlap)
-        && overlap!.Contains("겹쳐"), "reject overlap from yesterday even from an editor opened before the other write");
+        && overlap!.Contains("overlaps"), "reject overlap from yesterday even from an editor opened before the other write");
     schedule.Refresh(tomorrow);
     Require(schedule.Blocks.Count == 2, "rejected overlap preserves both existing rows");
 
@@ -268,7 +270,7 @@ void CheckQuickCountdown()
     Require(quick.GetState() is null, "quick mode automatically clears at the deadline");
     Require(CountdownRules.Calculate(blocks, At(10, 0)).Status == CountdownStatus.Idle, "schedule can be displayed after quick expiry");
 
-    Require(quick.TryStart(" \t ", "1440", out _) && quick.GetState() is { Title: "즉시 타이머", RemainingText: "24:00:00" },
+    Require(quick.TryStart(" \t ", "1440", out _) && quick.GetState() is { Title: "Quick timer", RemainingText: "24:00:00" },
         "maximum duration is valid and blank title uses the default");
     Require(quick.TryStart("새 타이머", "1", out _)
         && quick.GetState() is { Title: "새 타이머", RemainingText: "01:00", RemainingFraction: 1 },
@@ -298,7 +300,7 @@ static void CheckQuickCompletion()
     Require(quick.GetState(out completed) is null && completed is null, "stopping does not produce a completion");
     Require(quick.TryStart(" ", "1", out _), "start without a title");
     clock.Advance(TimeSpan.FromMinutes(2));
-    Require(quick.GetState(out completed) is null && completed == "즉시 타이머", "a late sample reports the default title");
+    Require(quick.GetState(out completed) is null && completed == "Quick timer", "a late sample reports the default title");
 }
 
 void CheckScheduledCompletion()

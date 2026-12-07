@@ -36,6 +36,8 @@ public partial class SettingsWindow : Window
         _checkForUpdate = checkForUpdate;
         _applyUpdate = applyUpdate;
         InitializeComponent();
+        Language = UiText.XamlLanguage;
+        BlockCount.Text = UiText.Format("SettingsBlockCountPlural", 0);
 
         var workArea = SystemParameters.WorkArea;
         Width = Math.Min(Width, workArea.Width - 24);
@@ -61,7 +63,7 @@ public partial class SettingsWindow : Window
         if (scheduleChanged)
         {
             BlockList.ItemsSource = _rows;
-            BlockCount.Text = $"{_rows.Length}개 블록 · 수정하면 상단 타이머에 바로 반영";
+            BlockCount.Text = UiText.Format(_rows.Length == 1 ? "SettingsBlockCountSingular" : "SettingsBlockCountPlural", _rows.Length);
             EmptyState.Visibility = _rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -103,7 +105,7 @@ public partial class SettingsWindow : Window
     public void RenderAlarm(string? completedTitle)
     {
         AlarmBanner.Visibility = completedTitle is null ? Visibility.Collapsed : Visibility.Visible;
-        UpdateMessage(AlarmTitle, completedTitle is null ? null : $"완료 · {completedTitle}");
+        UpdateMessage(AlarmTitle, completedTitle is null ? null : UiText.Format("SettingsAlarmTitle", completedTitle));
     }
 
     public void RenderUpdates(string? version, string status, bool canCheck, bool canApply)
@@ -114,7 +116,7 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        InstalledVersion.Text = $"버전 {version}";
+        InstalledVersion.Text = UiText.Format("SettingsVersion", version);
         UpdateCheck.IsEnabled = canCheck;
         UpdateApply.Visibility = canApply ? Visibility.Visible : Visibility.Collapsed;
         UpdateMessage(UpdateStatus, status);
@@ -247,9 +249,9 @@ public partial class SettingsWindow : Window
     private sealed class SettingsRow(TimeBlock block) : INotifyPropertyChanged
     {
         public TimeBlock Block { get; } = block;
-        public string DeleteLabel => $"{Block.Title} 삭제";
+        public string DeleteLabel => UiText.Format("SettingsDeleteName", Block.Title);
         public BlockStatus Status { get; private set; } = BlockStatus.Waiting;
-        public string StatusText { get; private set; } = "대기";
+        public string StatusText { get; private set; } = UiText.Get("SettingsStatusWaiting");
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public void Update(DateTime now, string remaining)
@@ -263,9 +265,9 @@ public partial class SettingsWindow : Window
 
             var text = status switch
             {
-                BlockStatus.Active => $"진행 중 · {remaining}",
-                BlockStatus.Past => "지남",
-                _ => "대기"
+                BlockStatus.Active => UiText.Format("SettingsStatusActive", remaining),
+                BlockStatus.Past => UiText.Get("SettingsStatusPast"),
+                _ => UiText.Get("SettingsStatusWaiting")
             };
             if (StatusText != text)
             {

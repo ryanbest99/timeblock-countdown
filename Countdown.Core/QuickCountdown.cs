@@ -14,12 +14,12 @@ public sealed class QuickCountdown(TimeProvider? clock = null)
         if (!int.TryParse(minutesText.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var minutes)
             || minutes is < 1 or > 1440)
         {
-            error = "1분부터 1440분까지 정수로 입력하세요.";
+            error = CoreText.Get("InvalidQuickTimerMinutes");
             return false;
         }
 
         var trimmedTitle = title.Trim();
-        _active = new ActiveTimer(trimmedTitle.Length == 0 ? "즉시 타이머" : trimmedTitle,
+        _active = new ActiveTimer(trimmedTitle.Length == 0 ? CoreText.Get("QuickTimerTitle") : trimmedTitle,
             _clock.GetTimestamp(), TimeSpan.FromMinutes(minutes));
         error = null;
         return true;

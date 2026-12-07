@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="NoRemainingBlocks" xml:space="preserve"><value>No blocks left today</value></data>
+  <data name="QuickTimerTitle" xml:space="preserve"><value>Quick timer</value></data>
+  <data name="TitleRequired" xml:space="preserve"><value>Enter a task title.</value></data>
+  <data name="InvalidStartTime" xml:space="preserve"><value>Enter a start time from 00:00 to 23:59 in HH:mm format.</value></data>
+  <data name="InvalidEndTime" xml:space="preserve"><value>Enter an end time in HH:mm format. For 00:15 the next day, enter 24:15.</value></data>
+  <data name="EndBeforeStart" xml:space="preserve"><value>The end time must be later than the start time. For 00:15 the next day, enter 24:15.</value></data>
+  <data name="BlockDurationLimit" xml:space="preserve"><value>A time block can be at most 24 hours long.</value></data>
+  <data name="InvalidQuickTimerMinutes" xml:space="preserve"><value>Enter a whole number of minutes from 1 to 1440.</value></data>
+  <data name="ScheduleNotLoaded" xml:space="preserve"><value>Today's schedule has not loaded yet.</value></data>
+  <data name="BlockMissing" xml:space="preserve"><value>The block to delete could not be found.</value></data>
+  <data name="FollowingDateUnavailable" xml:space="preserve"><value>Cannot save a block that ends after the last supported date.</value></data>
+  <data name="BlockOverlap" xml:space="preserve"><value>This time block overlaps another block.</value></data>
+  <data name="ScheduleReadFailure" xml:space="preserve"><value>Unable to read the schedule file. {0}{1}{2}</value></data>
+  <data name="ScheduleWriteFailure" xml:space="preserve"><value>Unable to save the schedule file. {0}{1}{2}</value></data>
+  <data name="NullScheduleData" xml:space="preserve"><value>The schedule file must contain a JSON array of time blocks.</value></data>
+  <data name="InvalidScheduleData" xml:space="preserve"><value>A time block has an invalid ID, title, or time.</value></data>
+  <data name="OverlappingScheduleData" xml:space="preserve"><value>The schedule file contains overlapping time blocks.</value></data>
+  <data name="ScheduleWriteBusy" xml:space="preserve"><value>Another Countdown instance is saving the schedule. Try again shortly.</value></data>
+  <data name="ScheduleFileChanged" xml:space="preserve"><value>The schedule file changed. Reopen Countdown to load the latest schedule.</value></data>
+</root>

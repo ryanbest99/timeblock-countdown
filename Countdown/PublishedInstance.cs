@@ -47,7 +47,7 @@ internal sealed class PublishedInstance : IDisposable
             var installationKey = PathKey(location.InstallationDirectory);
             using var launch = new Mutex(false, $@"Local\Countdown.launch.{installationKey}");
             if (!Acquire(launch, LaunchTimeoutMilliseconds))
-                throw new InvalidOperationException("다른 Countdown 버전이 시작 중입니다. 잠시 뒤 다시 실행하세요.");
+                throw new InvalidOperationException(UiText.Get("InstanceStarting"));
 
             try
             {
@@ -61,7 +61,7 @@ internal sealed class PublishedInstance : IDisposable
         catch (Exception error) when (error is Win32Exception or IOException or UnauthorizedAccessException
             or WaitHandleCannotBeOpenedException)
         {
-            throw new InvalidOperationException($"Countdown 실행 상태를 확인하지 못했습니다. {error.Message}", error);
+            throw new InvalidOperationException(UiText.Format("InstanceCheckFailed", error.Message), error);
         }
     }
 
@@ -180,7 +180,7 @@ internal sealed class PublishedInstance : IDisposable
                 using (signal)
                 {
                     if (!signal.Set() || !process.WaitForExit(GracefulTimeoutMilliseconds))
-                        throw new InvalidOperationException("종료 요청에 응답하지 않았습니다.");
+                        throw new InvalidOperationException(UiText.Get("InstanceShutdownNotAcknowledged"));
                 }
                 return;
             }
@@ -190,14 +190,14 @@ internal sealed class PublishedInstance : IDisposable
             {
                 process.Kill();
                 if (!process.WaitForExit(LegacyExitTimeoutMilliseconds))
-                    throw new InvalidOperationException("프로세스가 종료되지 않았습니다.");
+                    throw new InvalidOperationException(UiText.Get("InstanceDidNotExit"));
             }
         }
         catch (Exception error) when (error is Win32Exception or InvalidOperationException
             or UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
         {
             throw new InvalidOperationException(
-                $"이전 Countdown을 닫지 못했습니다. 실행 중인 위젯을 닫고 다시 시도하세요.\n{executablePath}\n{error.Message}",
+                UiText.Format("InstanceCloseFailed", executablePath, error.Message),
                 error);
         }
     }
