@@ -13,6 +13,9 @@ var checks = new (string Name, Action Run)[]
     ("Cross-date overlap and extended time boundaries", CheckMidnightValidation),
     ("Quick countdown title, validation, elapsed time, and scheduled countdown recovery", CheckQuickCountdown),
     ("One-shot quick countdown completion", CheckQuickCompletion),
+    ("Quick timer history timestamps, restart, and single active owner", CheckQuickTimerHistory),
+    ("Interrupted quick timers resume or finish at their deadline", CheckQuickTimerRecovery),
+    ("Quick timer history preserves files and retries failed completion writes", CheckQuickTimerHistoryFailures),
     ("Scheduled completion, midnight, cancellation, and quick countdown priority", CheckScheduledCompletion),
     ("Primary screen widget width calculation and bounds", CheckWidgetWidths)
 };
@@ -343,6 +346,146 @@ void CheckScheduledCompletion()
         "an overnight watcher reports completion at its absolute end on the next date");
 }
 
+static void CheckQuickTimerHistory() => WithStore(scheduleStore =>
+{
+    var store = new JsonQuickTimerStore(scheduleStore.DirectoryPath);
+    var started = new DateTimeOffset(2026, 12, 6, 23, 59, 45, TimeSpan.Zero);
+    var clock = new ManualTimestampProvider(started);
+    using var quick = new QuickCountdown(clock, store);
+    quick.LoadHistory();
+    var empty = quick.Records;
+    Require(!quick.TryStart("Bad minutes", "0", out _) && ReferenceEquals(quick.Records, empty)
+        && !File.Exists(store.FilePath), "invalid input leaves history untouched");
+
+    Require(quick.TryStart("  자정 넘는 타이머  ", "1", out _), "start writes history before exposing the timer");
+    var record = quick.Records.Single();
+    Require(record.Title == "자정 넘는 타이머" && record.Status == QuickTimerStatus.InProgress && record.EndedAt is null
+        && record.StartedAt == started && record.PlannedEndAt == started.AddMinutes(1)
+        && record.PlannedEndAt.Date != record.StartedAt.Date, "active history records the exact start and next-date deadline");
+    var activeSnapshot = quick.Records;
+    clock.Advance(TimeSpan.FromSeconds(36));
+    Require(quick.GetState() is { RemainingText: "00:24" } && ReferenceEquals(quick.Records, activeSnapshot),
+        "midnight and normal ticks preserve the active record and snapshot reference");
+    Require(!quick.TryStart("Duplicate", "1", out _) && ReferenceEquals(quick.Records, activeSnapshot),
+        "starting twice does not add another persisted timer");
+
+    using var other = new QuickCountdown(clock, store);
+    other.LoadHistory();
+    Require(other.Records.Single() == record && other.GetState() is null && !other.TryStart("Other", "1", out _),
+        "a second app can read history but cannot take over a running timer");
+
+    clock.Advance(TimeSpan.FromSeconds(30));
+    Require(quick.GetState(out var completed) is null && completed == record.Title, "a later tick emits completion once");
+    Require(quick.Records.Single() == (record with { Status = QuickTimerStatus.Completed, EndedAt = record.PlannedEndAt }),
+        "completion records the deadline rather than the late observation time");
+    Require(quick.GetState(out completed) is null && completed is null, "subsequent ticks do not append or emit again");
+
+    var secondStarted = clock.GetUtcNow();
+    Require(other.TryStart("Stopped early", "2", out _), "a released active lease allows another app to start");
+    clock.Advance(TimeSpan.FromMilliseconds(12_750));
+    other.Stop();
+    var second = other.Records.Single(item => item.Title == "Stopped early");
+    Require(second.StartedAt == secondStarted && second.EndedAt == clock.GetUtcNow() && second.Status == QuickTimerStatus.Stopped,
+        "normal stop retains the actual wall-clock timestamp including fractions of a second");
+    Require(other.Records.Count == 2, "writing from a stale session preserves the preceding completed record");
+
+    Require(other.TryStart("Clock moved backwards", "2", out _), "start a timer before changing the wall clock");
+    var moved = other.Records.Single(item => item.Title == "Clock moved backwards");
+    clock.Advance(TimeSpan.FromSeconds(7));
+    clock.AdjustWall(TimeSpan.FromMinutes(-30));
+    other.Stop();
+    Require(other.Records.Single(item => item.Id == moved.Id).EndedAt == moved.StartedAt.AddSeconds(7),
+        "rewinding the wall clock before start uses elapsed time for a non-backwards interval");
+
+    using var reopened = new QuickCountdown(clock, store);
+    reopened.LoadHistory();
+    Require(reopened.Records.SequenceEqual(other.Records) && reopened.GetState(out completed) is null && completed is null,
+        "completed and stopped entries reopen without triggering an alarm");
+});
+
+static void CheckQuickTimerRecovery() => WithStore(scheduleStore =>
+{
+    var store = new JsonQuickTimerStore(scheduleStore.DirectoryPath);
+    var started = new DateTimeOffset(2026, 12, 6, 23, 59, 50, TimeSpan.Zero);
+    byte[] interruptedFile;
+    QuickTimerBlock original;
+    using (var seed = new QuickCountdown(new ManualTimestampProvider(started), store))
+    {
+        Require(seed.TryStart("Recover me", "2", out _), "write the in-progress history fixture");
+        original = seed.Records.Single();
+        interruptedFile = File.ReadAllBytes(store.FilePath);
+    }
+
+    File.WriteAllBytes(store.FilePath, interruptedFile);
+    var clock = new ManualTimestampProvider(started.AddSeconds(70));
+    using (var reopened = new QuickCountdown(clock, store))
+    {
+        reopened.LoadHistory();
+        Require(reopened.Records.Single() == original && reopened.GetState() is { RemainingText: "00:50" },
+            "restart after midnight resumes an unexpired block at its original identity and deadline");
+        clock.Advance(TimeSpan.FromSeconds(50));
+        Require(reopened.GetState(out var completed) is null && completed == original.Title
+            && reopened.Records.Single().EndedAt == original.PlannedEndAt, "the resumed block completes naturally");
+    }
+
+    File.WriteAllBytes(store.FilePath, interruptedFile);
+    var later = new ManualTimestampProvider(started.AddHours(1));
+    using var expired = new QuickCountdown(later, store);
+    expired.LoadHistory();
+    Require(expired.GetState(out var staleAlarm) is null && staleAlarm is null
+        && expired.Records.Single() == (original with { Status = QuickTimerStatus.Completed, EndedAt = original.PlannedEndAt }),
+        "restart after the deadline finalizes history without replaying an overdue alarm");
+
+    using var next = new QuickCountdown(later, store);
+    next.LoadHistory();
+    Require(next.Records.SequenceEqual(expired.Records) && next.GetState(out staleAlarm) is null && staleAlarm is null,
+        "startup reconciliation is persisted and idempotent");
+    Require(next.TryStart("Stopped after expiry", "1", out _), "start a timer for the stop-after-deadline case");
+    later.Advance(TimeSpan.FromSeconds(61));
+    next.Stop();
+    var finished = next.Records.Single(item => item.Title == "Stopped after expiry");
+    Require(finished.Status == QuickTimerStatus.Completed && finished.EndedAt == finished.PlannedEndAt
+        && next.GetState(out staleAlarm) is null && staleAlarm is null, "stopping after the deadline records completion without an alarm");
+});
+
+static void CheckQuickTimerHistoryFailures() => WithStore(scheduleStore =>
+{
+    var store = new JsonQuickTimerStore(scheduleStore.DirectoryPath);
+    var clock = new ManualTimestampProvider();
+    var invalid = "{invalid JSON}";
+    File.WriteAllText(store.FilePath, invalid);
+    using var quick = new QuickCountdown(clock, store);
+    quick.LoadHistory();
+    Require(quick.StorageError?.Contains(store.FilePath, StringComparison.Ordinal) == true
+        && quick.Records.Count == 0, "corrupt history reports the original path");
+    Require(!quick.TryStart("Cannot persist", "1", out _) && quick.GetState() is null
+        && File.ReadAllText(store.FilePath) == invalid, "a failed start neither runs nor overwrites corrupt history");
+
+    File.WriteAllText(store.FilePath, "[]");
+    Require(quick.TryStart("Can complete", "1", out _) && quick.StorageError is null, "a start recovers after file repair");
+    if (!OperatingSystem.IsWindows())
+        return;
+
+    var originallySaved = File.ReadAllBytes(store.FilePath);
+    using (var locked = new FileStream(store.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+    {
+        clock.Advance(TimeSpan.FromSeconds(65));
+        Require(quick.GetState(out var completed) is null && completed == "Can complete"
+            && quick.Records.Single().Status == QuickTimerStatus.Completed && quick.StorageError is not null,
+            "a locked file does not stop natural completion and notification");
+        Require(File.ReadAllBytes(store.FilePath).SequenceEqual(originallySaved)
+            && quick.GetState(out completed) is null && completed is null, "failed saves preserve the old bytes without re-emitting completion");
+    }
+
+    clock.Advance(TimeSpan.FromSeconds(5));
+    Require(quick.GetState(out var repeated) is null && repeated is null && quick.StorageError is null,
+        "the pending write retries once the file becomes writable");
+    using var reopened = new QuickCountdown(clock, store);
+    reopened.LoadHistory();
+    Require(reopened.Records.SequenceEqual(quick.Records) && reopened.Records.Count == 1,
+        "the retry merges one finalized record rather than appending a duplicate");
+});
+
 static void CheckWidgetWidths()
 {
     Require(WidgetWidths.FromScreenWidth(2560) == new WidgetWidths(300, 460), "4K at 150% uses the reference width");
@@ -380,13 +523,18 @@ static void WithStore(Action<JsonScheduleStore> run)
     }
 }
 
-sealed class ManualTimestampProvider : TimeProvider
+sealed class ManualTimestampProvider(DateTimeOffset? initial = null) : TimeProvider
 {
+    private readonly DateTimeOffset _initial = (initial ?? new DateTimeOffset(2026, 12, 6, 9, 0, 0, TimeSpan.Zero)).ToUniversalTime();
     private long _timestamp;
+    private TimeSpan _wallAdjustment;
 
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+    public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
 
     public override long GetTimestamp() => _timestamp;
+    public override DateTimeOffset GetUtcNow() => _initial + TimeSpan.FromTicks(_timestamp) + _wallAdjustment;
 
     public void Advance(TimeSpan elapsed) => _timestamp += elapsed.Ticks;
+    public void AdjustWall(TimeSpan adjustment) => _wallAdjustment += adjustment;
 }

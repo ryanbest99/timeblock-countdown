@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation.Peers;
@@ -19,7 +20,9 @@ public partial class SettingsWindow : Window
     private readonly Action _dismissAlarm;
     private readonly Action _checkForUpdate;
     private readonly Action _applyUpdate;
-    private TimeBlock[] _displayedBlocks = [];
+    private TimeBlock[] _scheduledBlocks = [];
+    private QuickTimerBlock[] _displayedQuickTimers = [];
+    private (IReadOnlyList<QuickTimerBlock>? Records, DateTime DayStart, TimeZoneInfo? TimeZone) _quickTimerView;
     private SettingsRow[] _rows = [];
     private DateTime _localNow = DateTime.Now;
 
@@ -44,15 +47,20 @@ public partial class SettingsWindow : Window
         MaxHeight = Math.Min(MaxHeight, workArea.Height - 24);
     }
 
-    public void Render(DateTime now, IReadOnlyList<TimeBlock> blocks, string remaining, string? storageError)
+    public void Render(DateTime now, IReadOnlyList<TimeBlock> blocks, string remaining, string? storageError,
+        IReadOnlyList<QuickTimerBlock>? quickTimers = null)
     {
         _localNow = now;
-        var scheduleChanged = !_displayedBlocks.SequenceEqual(blocks);
-        if (scheduleChanged)
+        var today = DateOnly.FromDateTime(now);
+        var quickTimersChanged = RefreshVisibleQuickTimers(quickTimers, now.Date);
+        var rowsChanged = quickTimersChanged || !_scheduledBlocks.SequenceEqual(blocks);
+        if (rowsChanged)
         {
-            var today = DateOnly.FromDateTime(now);
-            _displayedBlocks = blocks.OrderBy(block => block.StartAt(today)).ToArray();
-            _rows = _displayedBlocks.Select(block => new SettingsRow(block)).ToArray();
+            _scheduledBlocks = blocks.ToArray();
+            _rows = _scheduledBlocks.Select(block => new SettingsRow(block, today))
+                .Concat(_displayedQuickTimers.Select(timer => new SettingsRow(timer)))
+                .OrderBy(row => row.StartedAt)
+                .ToArray();
         }
 
         foreach (var row in _rows)
@@ -60,7 +68,7 @@ public partial class SettingsWindow : Window
             row.Update(now, remaining);
         }
 
-        if (scheduleChanged)
+        if (rowsChanged)
         {
             BlockList.ItemsSource = _rows;
             BlockCount.Text = UiText.Format(_rows.Length == 1 ? "SettingsBlockCountSingular" : "SettingsBlockCountPlural", _rows.Length);
@@ -69,6 +77,33 @@ public partial class SettingsWindow : Window
 
         UpdateMessage(StorageError, storageError);
     }
+
+    private bool RefreshVisibleQuickTimers(IReadOnlyList<QuickTimerBlock>? records, DateTime dayStart)
+    {
+        var timeZone = TimeZoneInfo.Local;
+        if (ReferenceEquals(_quickTimerView.Records, records) && _quickTimerView.DayStart == dayStart
+            && ReferenceEquals(_quickTimerView.TimeZone, timeZone))
+        {
+            return false;
+        }
+
+        var timeZoneChanged = _quickTimerView.TimeZone is not null && !ReferenceEquals(_quickTimerView.TimeZone, timeZone);
+        _quickTimerView = (records, dayStart, timeZone);
+        var visible = (records ?? Array.Empty<QuickTimerBlock>())
+            .Where(timer => IsQuickTimerVisible(timer, dayStart)).ToArray();
+        var changed = !_displayedQuickTimers.SequenceEqual(visible) || (timeZoneChanged && visible.Length > 0);
+        _displayedQuickTimers = visible;
+        return changed;
+    }
+
+    private static bool IsQuickTimerVisible(QuickTimerBlock timer, DateTime dayStart)
+    {
+        var start = timer.StartedAt.LocalDateTime;
+        return start.Date == dayStart || (start < dayStart && GetQuickTimerEnd(timer)?.LocalDateTime > dayStart);
+    }
+
+    private static DateTimeOffset? GetQuickTimerEnd(QuickTimerBlock timer) =>
+        timer.Status == QuickTimerStatus.InProgress ? timer.PlannedEndAt : timer.EndedAt;
 
     public void RenderQuick(QuickCountdownState? quick)
     {
@@ -142,9 +177,9 @@ public partial class SettingsWindow : Window
         var today = DateOnly.FromDateTime(_localNow);
         var midnight = today.ToDateTime(TimeOnly.MinValue);
         var currentMinute = (int)_localNow.TimeOfDay.TotalMinutes;
-        var lastEnd = _displayedBlocks.Length == 0
+        var lastEnd = _scheduledBlocks.Length == 0
             ? currentMinute
-            : (int)(_displayedBlocks[^1].EndAt(today) - midnight).TotalMinutes;
+            : (int)(_scheduledBlocks.Max(block => block.EndAt(today)) - midnight).TotalMinutes;
         var start = Math.Min(Math.Max(lastEnd + 10, currentMinute + 1), 23 * 60 + 59);
         var end = start + 60;
 
@@ -246,17 +281,55 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private sealed class SettingsRow(TimeBlock block) : INotifyPropertyChanged
+    private sealed class SettingsRow : INotifyPropertyChanged
     {
-        public TimeBlock Block { get; } = block;
-        public string DeleteLabel => UiText.Format("SettingsDeleteName", Block.Title);
+        private readonly TimeBlock? _scheduledBlock;
+
+        public SettingsRow(TimeBlock block, DateOnly today)
+        {
+            _scheduledBlock = block;
+            Title = block.Title;
+            RangeLabel = block.RangeLabel;
+            StartedAt = new DateTimeOffset(block.StartAt(today));
+            StatusText = UiText.Get("SettingsStatusWaiting");
+        }
+
+        public SettingsRow(QuickTimerBlock timer)
+        {
+            Title = timer.Title;
+            StartedAt = timer.StartedAt;
+            var start = timer.StartedAt.LocalDateTime;
+            var end = GetQuickTimerEnd(timer)?.LocalDateTime;
+            RangeLabel = FormatQuickRange(start, end, "HH:mm");
+            RangeDetails = FormatQuickRange(start, end, "yyyy-MM-dd HH:mm:ss");
+            Status = timer.Status == QuickTimerStatus.InProgress ? BlockStatus.Active : BlockStatus.Past;
+            StatusText = UiText.Get(timer.Status switch
+            {
+                QuickTimerStatus.InProgress => "SettingsQuickRecordActive",
+                QuickTimerStatus.Completed => "SettingsQuickRecordCompleted",
+                _ => "SettingsQuickRecordStopped"
+            });
+        }
+
+        public DateTimeOffset StartedAt { get; }
+        public string Title { get; }
+        public string RangeLabel { get; }
+        public string? RangeDetails { get; }
+        public bool IsQuickTimer => _scheduledBlock is null;
+        public Guid? ScheduledId => _scheduledBlock?.Id;
+        public string DeleteLabel => UiText.Format("SettingsDeleteName", Title);
         public BlockStatus Status { get; private set; } = BlockStatus.Waiting;
-        public string StatusText { get; private set; } = UiText.Get("SettingsStatusWaiting");
+        public string StatusText { get; private set; }
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public void Update(DateTime now, string remaining)
         {
-            var status = CountdownRules.GetBlockStatus(Block, now);
+            if (_scheduledBlock is null)
+            {
+                return;
+            }
+
+            var status = CountdownRules.GetBlockStatus(_scheduledBlock, now);
             if (Status != status)
             {
                 Status = status;
@@ -275,5 +348,9 @@ public partial class SettingsWindow : Window
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
             }
         }
+
+        private static string FormatQuickRange(DateTime start, DateTime? end, string format) =>
+            UiText.Format("SettingsQuickRecordRange", start.ToString(format, CultureInfo.InvariantCulture),
+                end?.ToString(format, CultureInfo.InvariantCulture) ?? "--:--");
     }
 }

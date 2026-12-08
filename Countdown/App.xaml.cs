@@ -14,7 +14,7 @@ public partial class App : Application
 {
     private const string DesktopShortcut = "--desktop-shortcut";
     private readonly DaySchedule schedule = new(new JsonScheduleStore());
-    private readonly QuickCountdown quickCountdown = new();
+    private readonly QuickCountdown quickCountdown = new(store: new JsonQuickTimerStore());
     private readonly ScheduledCompletion scheduledCompletion = new();
     private readonly CompletionSound completionSound = new();
     private readonly DispatcherTimer clock = new(DispatcherPriority.Background)
@@ -68,6 +68,7 @@ public partial class App : Application
             return;
         }
 
+        quickCountdown.LoadHistory();
         MainWindow = widget;
         widget.ExitRequested += (_, _) => Shutdown();
         widget.SettingsRequested += (_, _) =>
@@ -100,6 +101,7 @@ public partial class App : Application
         updatePoll.Stop();
         updates?.Dispose();
         clock.Stop();
+        quickCountdown.Dispose();
         completionSound.Dispose();
         publishedInstance?.Dispose();
         installedInstance?.ReleaseMutex();
@@ -213,14 +215,10 @@ public partial class App : Application
 
     private void StartQuick(string title, string minutes)
     {
-        if (quickCountdown.TryStart(title, minutes, out var error))
-        {
-            Update(DateTime.Now);
-        }
-        else if (error is not null)
-        {
+        var started = quickCountdown.TryStart(title, minutes, out var error);
+        Update(DateTime.Now);
+        if (!started && error is not null && error != quickCountdown.StorageError)
             settings?.ShowQuickError(error);
-        }
     }
 
     private void StopQuick()
@@ -290,9 +288,15 @@ public partial class App : Application
 
         countdownActive = state.Current is not null || quick is not null || alarmTitle is not null;
         widget.Render(state, schedule.Blocks, now, schedule.LoadError is not null, quick, alarmTitle);
-        settings?.Render(now, schedule.Blocks, state.RemainingText, schedule.LoadError ?? schedule.AdjacentLoadError);
-        settings?.RenderQuick(quick);
-        settings?.RenderAlarm(alarmTitle);
+        if (settings is { } window)
+        {
+            var storageError = schedule.LoadError ?? schedule.AdjacentLoadError;
+            if (quickCountdown.StorageError is { } quickError)
+                storageError = storageError is null ? quickError : storageError + Environment.NewLine + quickError;
+            window.Render(now, schedule.Blocks, state.RemainingText, storageError, quickCountdown.Records);
+            window.RenderQuick(quick);
+            window.RenderAlarm(alarmTitle);
+        }
         RenderUpdates();
     }
 }

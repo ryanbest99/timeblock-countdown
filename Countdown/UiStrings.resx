@@ -88,10 +88,10 @@
     <value>Stop completion alarm</value>
   </data>
   <data name="SettingsBlockCountSingular" xml:space="preserve">
-    <value>{0} block · Changes appear on the widget</value>
+    <value>{0} block</value>
   </data>
   <data name="SettingsBlockCountPlural" xml:space="preserve">
-    <value>{0} blocks · Changes appear on the widget</value>
+    <value>{0} blocks</value>
   </data>
   <data name="SettingsQuickTitleName" xml:space="preserve">
     <value>Quick timer task</value>
@@ -120,8 +120,23 @@
   <data name="SettingsQuickStopName" xml:space="preserve">
     <value>Stop quick timer</value>
   </data>
+  <data name="SettingsQuickRecordLabel" xml:space="preserve">
+    <value>Quick timer</value>
+  </data>
+  <data name="SettingsQuickRecordRange" xml:space="preserve">
+    <value>{0}–{1}</value>
+  </data>
+  <data name="SettingsQuickRecordActive" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="SettingsQuickRecordCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="SettingsQuickRecordStopped" xml:space="preserve">
+    <value>Stopped</value>
+  </data>
   <data name="SettingsEmptyBlocks" xml:space="preserve">
-    <value>No blocks yet. Add your first block below.</value>
+    <value>No blocks yet. Start a quick timer or add a scheduled block.</value>
   </data>
   <data name="SettingsAddHeading" xml:space="preserve">
     <value>Add a block</value>

@@ -132,25 +132,29 @@
         <DataTemplate x:Key="BlockRow">
             <Border x:Name="RowBorder" Margin="0,0,0,8" Padding="16,10,10,10"
                     Background="#17191C" BorderBrush="#26282D" BorderThickness="1" CornerRadius="10">
-                <Grid>
+                <Grid MinHeight="36">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="108" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="Range" Text="{Binding Block.RangeLabel}" VerticalAlignment="Center"
-                               FontFamily="{StaticResource NumberFont}" FontSize="13" Foreground="{StaticResource SecondaryText}" />
-                    <TextBlock x:Name="BlockTitle" Grid.Column="1" Margin="16,0" VerticalAlignment="Center"
-                               Text="{Binding Block.Title}" ToolTip="{Binding Block.Title}"
-                               TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="Bold" Foreground="#E6E7EA" />
+                    <TextBlock x:Name="Range" Text="{Binding RangeLabel}" VerticalAlignment="Center"
+                               FontFamily="{StaticResource NumberFont}" FontSize="13" Foreground="{StaticResource SecondaryText}"
+                               ToolTip="{Binding RangeDetails}" AutomationProperties.HelpText="{Binding RangeDetails}" />
+                    <StackPanel Grid.Column="1" Margin="16,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="BlockTitle" Text="{Binding Title}" ToolTip="{Binding Title}"
+                                   TextTrimming="CharacterEllipsis" FontSize="14" FontWeight="Bold" Foreground="#E6E7EA" />
+                        <TextBlock x:Name="QuickRecordLabel" Text="{local:LocalizedText SettingsQuickRecordLabel}"
+                                   Visibility="Collapsed" Foreground="{StaticResource MutedText}" FontSize="11" />
+                    </StackPanel>
                     <Border x:Name="StatusBadge" Grid.Column="2" Padding="8,4" VerticalAlignment="Center"
                             CornerRadius="6" Background="#26282D">
                         <TextBlock x:Name="StatusText" Text="{Binding StatusText}"
                                    FontSize="11" Foreground="{StaticResource SecondaryText}" />
                     </Border>
-                    <Button Grid.Column="3" Width="36" Height="36" Margin="16,0,0,0"
-                            Style="{StaticResource DeleteButton}" Tag="{Binding Block.Id}"
+                    <Button x:Name="DeleteBlock" Grid.Column="3" Width="36" Height="36" Margin="16,0,0,0"
+                            Style="{StaticResource DeleteButton}" Tag="{Binding ScheduledId}"
                             AutomationProperties.Name="{Binding DeleteLabel}" ToolTip="{local:LocalizedText SettingsDeleteHint}"
                             Click="OnDeleteClick">
                         <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource SecondaryText}"
@@ -160,6 +164,10 @@
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsQuickTimer}" Value="True">
+                    <Setter TargetName="QuickRecordLabel" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="DeleteBlock" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="{x:Static core:BlockStatus.Active}">
                     <Setter TargetName="RowBorder" Property="Background" Value="#1F1A0E" />
                     <Setter TargetName="RowBorder" Property="BorderBrush" Value="{StaticResource Accent}" />

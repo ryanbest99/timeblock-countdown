@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 
 namespace Countdown.Core;
@@ -24,7 +22,7 @@ public sealed class JsonScheduleStore(string? directoryPath = null)
 
     internal ScheduleSnapshot Load(DateOnly date)
     {
-        var contents = ReadIfPresent(GetFilePath(date));
+        var contents = AtomicJsonFile.ReadIfPresent(GetFilePath(date));
         if (contents is null)
             return ScheduleSnapshot.Empty;
 
@@ -53,91 +51,20 @@ public sealed class JsonScheduleStore(string? directoryPath = null)
         return new(Array.AsReadOnly(blocks), contents);
     }
 
-    internal T WithWriteLock<T>(Func<T> write)
-    {
-        var lockPath = Path.TrimEndingDirectorySeparator(DirectoryPath).ToUpperInvariant();
-        var lockName = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(lockPath)));
-        using var gate = new Mutex(false, "TimeBlockCountdown-" + lockName);
-        try
-        {
-            if (!gate.WaitOne(TimeSpan.FromSeconds(2)))
-                throw new IOException(CoreText.Get("ScheduleWriteBusy"));
-        }
-        catch (AbandonedMutexException)
-        {
-            // A previous process exited during a write. The revision check still applies.
-        }
-
-        try
-        {
-            return write();
-        }
-        finally
-        {
-            gate.ReleaseMutex();
-        }
-    }
+    internal T WithWriteLock<T>(Func<T> write) => AtomicJsonFile.WithWriteLock(DirectoryPath, "ScheduleWriteBusy", write);
 
     internal ScheduleSnapshot Save(DateOnly date, TimeBlock[] blocks, byte[]? expectedContents)
     {
         var path = GetFilePath(date);
         Directory.CreateDirectory(DirectoryPath);
-        var existingContents = ReadIfPresent(path);
+        var existingContents = AtomicJsonFile.ReadIfPresent(path);
         if ((existingContents is null) != (expectedContents is null)
             || !existingContents.AsSpan().SequenceEqual(expectedContents))
             throw new IOException(CoreText.Get("ScheduleFileChanged"));
 
         var contents = JsonSerializer.SerializeToUtf8Bytes(blocks, JsonOptions);
-        WriteAtomically(path, contents, existingContents is not null);
+        AtomicJsonFile.Write(path, contents, existingContents is not null);
         return new(Array.AsReadOnly(blocks), contents);
-    }
-
-    private static byte[]? ReadIfPresent(string path)
-    {
-        try
-        {
-            return File.ReadAllBytes(path);
-        }
-        catch (FileNotFoundException)
-        {
-            return null;
-        }
-        catch (DirectoryNotFoundException)
-        {
-            return null;
-        }
-    }
-
-    private static void WriteAtomically(string path, byte[] contents, bool overwrite)
-    {
-        var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        var temporaryCreated = false;
-        try
-        {
-            using (var file = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                temporaryCreated = true;
-                file.Write(contents);
-                file.Flush(flushToDisk: true);
-            }
-
-            File.Move(temporaryPath, path, overwrite);
-            temporaryCreated = false;
-        }
-        finally
-        {
-            if (temporaryCreated)
-            {
-                try
-                {
-                    File.Delete(temporaryPath);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                    // Keep the original save error. Subsequent writes use a new temporary name.
-                }
-            }
-        }
     }
 }
 

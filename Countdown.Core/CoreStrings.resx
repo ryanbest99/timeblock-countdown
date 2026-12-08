@@ -6,6 +6,11 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="NoRemainingBlocks" xml:space="preserve"><value>No blocks left today</value></data>
   <data name="QuickTimerTitle" xml:space="preserve"><value>Quick timer</value></data>
+  <data name="QuickTimerAlreadyRunning" xml:space="preserve"><value>A quick timer is already running. Stop it before starting another.</value></data>
+  <data name="QuickTimerReadFailure" xml:space="preserve"><value>Unable to read quick timer history. {0}{1}{2}</value></data>
+  <data name="QuickTimerWriteFailure" xml:space="preserve"><value>Unable to save quick timer history. {0}{1}{2}</value></data>
+  <data name="InvalidQuickTimerHistory" xml:space="preserve"><value>The quick timer history contains invalid records.</value></data>
+  <data name="QuickTimerWriteBusy" xml:space="preserve"><value>Another Countdown instance is saving quick timer history. Try again shortly.</value></data>
   <data name="TitleRequired" xml:space="preserve"><value>Enter a task title.</value></data>
   <data name="InvalidStartTime" xml:space="preserve"><value>Enter a start time from 00:00 to 23:59 in HH:mm format.</value></data>
   <data name="InvalidEndTime" xml:space="preserve"><value>Enter an end time in HH:mm format. For 00:15 the next day, enter 24:15.</value></data>
