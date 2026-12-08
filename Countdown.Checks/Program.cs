@@ -16,6 +16,7 @@ var checks = new (string Name, Action Run)[]
     ("Quick timer history timestamps, restart, and single active owner", CheckQuickTimerHistory),
     ("Interrupted quick timers resume or finish at their deadline", CheckQuickTimerRecovery),
     ("Quick timer history preserves files and retries failed completion writes", CheckQuickTimerHistoryFailures),
+    ("Quick timer repeat restores the recorded title and original planned duration", CheckQuickTimerRepeat),
     ("Scheduled completion, midnight, cancellation, and quick countdown priority", CheckScheduledCompletion),
     ("Primary screen widget width calculation and bounds", CheckWidgetWidths)
 };
@@ -484,6 +485,62 @@ static void CheckQuickTimerHistoryFailures() => WithStore(scheduleStore =>
     reopened.LoadHistory();
     Require(reopened.Records.SequenceEqual(quick.Records) && reopened.Records.Count == 1,
         "the retry merges one finalized record rather than appending a duplicate");
+});
+
+static void CheckQuickTimerRepeat() => WithStore(scheduleStore =>
+{
+    var store = new JsonQuickTimerStore(scheduleStore.DirectoryPath);
+    var clock = new ManualTimestampProvider();
+    QuickTimerBlock stopped;
+    QuickTimerBlock completed;
+    using (var seed = new QuickCountdown(clock, store))
+    {
+        Require(seed.TryStart("완료한 업무", "1", out _), "start the timer that will finish");
+        clock.Advance(TimeSpan.FromSeconds(65));
+        Require(seed.GetState(out var alarm) is null && alarm == "완료한 업무", "complete the first timer naturally");
+        completed = seed.Records.Single();
+
+        Require(seed.TryStart("Deep work", "47", out _), "start the timer that will be stopped");
+        clock.Advance(TimeSpan.FromSeconds(343));
+        seed.Stop();
+        stopped = seed.Records.Single(item => item.Id != completed.Id);
+    }
+
+    using var quick = new QuickCountdown(clock, store);
+    quick.LoadHistory();
+    var original = quick.Records;
+    Require(original.SequenceEqual([completed, stopped]), "reload the saved source records");
+    Require(!quick.TryRepeat(Guid.NewGuid(), out var missing) && missing is not null && ReferenceEquals(quick.Records, original),
+        "an unknown history row does not start a timer or mutate data");
+
+    var now = clock.GetUtcNow();
+    Require(quick.TryRepeat(stopped.Id, out _) && quick.GetState() is { Title: "Deep work", RemainingText: "47:00" },
+        "repeat uses all 47 planned minutes, even though the source stopped after 343 seconds");
+    var repeated = quick.Records.Single(item => item.Status == QuickTimerStatus.InProgress);
+    Require(repeated.Id != stopped.Id && repeated.StartedAt == now && repeated.PlannedEndAt == now.AddMinutes(47)
+        && quick.Records.Take(2).SequenceEqual(original), "repeat creates a separate record and preserves original rows");
+    var whileActive = quick.Records;
+    Require(!quick.TryRepeat(completed.Id, out _) && !quick.TryRepeat(repeated.Id, out _)
+        && ReferenceEquals(quick.Records, whileActive) && quick.GetState() is { Title: "Deep work", RemainingText: "47:00" },
+        "neither a past row nor the in-progress row can replace an active quick timer");
+    quick.Stop();
+
+    clock.Advance(TimeSpan.FromSeconds(1));
+    Require(quick.TryRepeat(completed.Id, out _) && quick.GetState() is { Title: "완료한 업무", RemainingText: "01:00" },
+        "a completed source can be repeated with its original title and duration");
+    quick.Stop();
+    using var reopened = new QuickCountdown(clock, store);
+    reopened.LoadHistory();
+    Require(reopened.Records.Count == 4 && reopened.Records.SequenceEqual(quick.Records)
+        && reopened.Records.Take(2).SequenceEqual(original), "both new timers and the unchanged source records persist");
+
+    using var memory = new QuickCountdown(clock);
+    Require(memory.TryStart("Reference", "4", out _), "create an in-memory repeat source");
+    memory.Stop();
+    var reference = memory.Records.Single();
+    Require(memory.TryStart("Active", "2", out _) && !memory.TryRepeat(reference.Id, out _)
+        && memory.GetState() is { Title: "Active", RemainingText: "02:00" } && memory.Records.Count == 2,
+        "repeat also refuses to replace an active timer in memory");
 });
 
 static void CheckWidgetWidths()

@@ -7,6 +7,7 @@
   <data name="NoRemainingBlocks" xml:space="preserve"><value>No blocks left today</value></data>
   <data name="QuickTimerTitle" xml:space="preserve"><value>Quick timer</value></data>
   <data name="QuickTimerAlreadyRunning" xml:space="preserve"><value>A quick timer is already running. Stop it before starting another.</value></data>
+  <data name="QuickTimerNotRepeatable" xml:space="preserve"><value>Choose a completed or stopped quick timer to repeat.</value></data>
   <data name="QuickTimerReadFailure" xml:space="preserve"><value>Unable to read quick timer history. {0}{1}{2}</value></data>
   <data name="QuickTimerWriteFailure" xml:space="preserve"><value>Unable to save quick timer history. {0}{1}{2}</value></data>
   <data name="InvalidQuickTimerHistory" xml:space="preserve"><value>The quick timer history contains invalid records.</value></data>

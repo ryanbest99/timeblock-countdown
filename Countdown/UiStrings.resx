@@ -135,6 +135,12 @@
   <data name="SettingsQuickRecordStopped" xml:space="preserve">
     <value>Stopped</value>
   </data>
+  <data name="SettingsQuickRepeat" xml:space="preserve">
+    <value>Repeat</value>
+  </data>
+  <data name="SettingsQuickRepeatName" xml:space="preserve">
+    <value>Repeat quick timer: {0}</value>
+  </data>
   <data name="SettingsEmptyBlocks" xml:space="preserve">
     <value>No blocks yet. Start a quick timer or add a scheduled block.</value>
   </data>

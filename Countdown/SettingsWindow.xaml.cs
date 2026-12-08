@@ -13,6 +13,11 @@ namespace Countdown;
 
 public partial class SettingsWindow : Window
 {
+    private static readonly DependencyPropertyKey CanRepeatQuickTimerPropertyKey =
+        DependencyProperty.RegisterReadOnly(nameof(CanRepeatQuickTimer), typeof(bool), typeof(SettingsWindow), new PropertyMetadata(false));
+
+    public static readonly DependencyProperty CanRepeatQuickTimerProperty = CanRepeatQuickTimerPropertyKey.DependencyProperty;
+
     private readonly Action<string, string, string> _addBlock;
     private readonly Action<Guid> _deleteBlock;
     private readonly Action<string, string> _startQuick;
@@ -20,6 +25,7 @@ public partial class SettingsWindow : Window
     private readonly Action _dismissAlarm;
     private readonly Action _checkForUpdate;
     private readonly Action _applyUpdate;
+    private readonly Action<Guid>? _repeatQuick;
     private TimeBlock[] _scheduledBlocks = [];
     private QuickTimerBlock[] _displayedQuickTimers = [];
     private (IReadOnlyList<QuickTimerBlock>? Records, DateTime DayStart, TimeZoneInfo? TimeZone) _quickTimerView;
@@ -29,7 +35,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(
         Action<string, string, string> addBlock, Action<Guid> deleteBlock,
         Action<string, string> startQuick, Action stopQuick, Action dismissAlarm,
-        Action checkForUpdate, Action applyUpdate)
+        Action checkForUpdate, Action applyUpdate, Action<Guid>? repeatQuick = null)
     {
         _addBlock = addBlock;
         _deleteBlock = deleteBlock;
@@ -38,14 +44,18 @@ public partial class SettingsWindow : Window
         _dismissAlarm = dismissAlarm;
         _checkForUpdate = checkForUpdate;
         _applyUpdate = applyUpdate;
+        _repeatQuick = repeatQuick;
         InitializeComponent();
         Language = UiText.XamlLanguage;
         BlockCount.Text = UiText.Format("SettingsBlockCountPlural", 0);
+        SetValue(CanRepeatQuickTimerPropertyKey, repeatQuick is not null);
 
         var workArea = SystemParameters.WorkArea;
         Width = Math.Min(Width, workArea.Width - 24);
         MaxHeight = Math.Min(MaxHeight, workArea.Height - 24);
     }
+
+    public bool CanRepeatQuickTimer => (bool)GetValue(CanRepeatQuickTimerProperty);
 
     public void Render(DateTime now, IReadOnlyList<TimeBlock> blocks, string remaining, string? storageError,
         IReadOnlyList<QuickTimerBlock>? quickTimers = null)
@@ -58,7 +68,7 @@ public partial class SettingsWindow : Window
         {
             _scheduledBlocks = blocks.ToArray();
             _rows = _scheduledBlocks.Select(block => new SettingsRow(block, today))
-                .Concat(_displayedQuickTimers.Select(timer => new SettingsRow(timer)))
+                .Concat(_displayedQuickTimers.Select(timer => new SettingsRow(timer, _repeatQuick is not null)))
                 .OrderBy(row => row.StartedAt)
                 .ToArray();
         }
@@ -119,6 +129,7 @@ public partial class SettingsWindow : Window
             return;
         }
 
+        SetValue(CanRepeatQuickTimerPropertyKey, _repeatQuick is not null && !active);
         var previous = active ? QuickStart : QuickStop;
         var next = active ? QuickStop : QuickStart;
         var transferFocus = previous.IsKeyboardFocused || (active && QuickMinutes.IsKeyboardFocused);
@@ -254,6 +265,21 @@ public partial class SettingsWindow : Window
 
     private void OnApplyUpdateClick(object sender, RoutedEventArgs e) => _applyUpdate();
 
+    private void OnRepeatQuickClick(object sender, RoutedEventArgs e)
+    {
+        if (_repeatQuick is null || !CanRepeatQuickTimer || sender is not Button { Tag: Guid id } button)
+        {
+            return;
+        }
+
+        var hadFocus = button.IsKeyboardFocused;
+        _repeatQuick(id);
+        if (hadFocus && QuickStop.IsVisible)
+        {
+            QuickStop.Focus();
+        }
+    }
+
     private void OnDeleteClick(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: Guid id })
@@ -294,7 +320,7 @@ public partial class SettingsWindow : Window
             StatusText = UiText.Get("SettingsStatusWaiting");
         }
 
-        public SettingsRow(QuickTimerBlock timer)
+        public SettingsRow(QuickTimerBlock timer, bool supportsRepeat)
         {
             Title = timer.Title;
             StartedAt = timer.StartedAt;
@@ -302,6 +328,11 @@ public partial class SettingsWindow : Window
             var end = GetQuickTimerEnd(timer)?.LocalDateTime;
             RangeLabel = FormatQuickRange(start, end, "HH:mm");
             RangeDetails = FormatQuickRange(start, end, "yyyy-MM-dd HH:mm:ss");
+            if (supportsRepeat && (timer.Status is QuickTimerStatus.Completed or QuickTimerStatus.Stopped))
+            {
+                RepeatId = timer.Id;
+            }
+
             Status = timer.Status == QuickTimerStatus.InProgress ? BlockStatus.Active : BlockStatus.Past;
             StatusText = UiText.Get(timer.Status switch
             {
@@ -316,6 +347,9 @@ public partial class SettingsWindow : Window
         public string RangeLabel { get; }
         public string? RangeDetails { get; }
         public bool IsQuickTimer => _scheduledBlock is null;
+        public Guid? RepeatId { get; }
+        public bool CanRepeat => RepeatId.HasValue;
+        public string RepeatLabel => UiText.Format("SettingsQuickRepeatName", Title);
         public Guid? ScheduledId => _scheduledBlock?.Id;
         public string DeleteLabel => UiText.Format("SettingsDeleteName", Title);
         public BlockStatus Status { get; private set; } = BlockStatus.Waiting;

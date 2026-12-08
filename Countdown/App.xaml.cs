@@ -169,7 +169,7 @@ public partial class App : Application
 
         widget.SetSettingsOpen(true);
         var window = new SettingsWindow(AddBlock, DeleteBlock, StartQuick, StopQuick, DismissAlarm,
-            CheckForUpdates, ApplyUpdate) { Topmost = true };
+            CheckForUpdates, ApplyUpdate, RepeatQuick) { Topmost = true };
         settings = window;
         window.Closed += (_, _) =>
         {
@@ -216,6 +216,23 @@ public partial class App : Application
     private void StartQuick(string title, string minutes)
     {
         var started = quickCountdown.TryStart(title, minutes, out var error);
+        RenderQuickStart(started, error);
+    }
+
+    private void RepeatQuick(Guid id)
+    {
+        var started = quickCountdown.TryRepeat(id, out var error);
+        if (started && alarmTitle is not null)
+        {
+            DismissAlarm();
+            return;
+        }
+
+        RenderQuickStart(started, error);
+    }
+
+    private void RenderQuickStart(bool started, string? error)
+    {
         Update(DateTime.Now);
         if (!started && error is not null && error != quickCountdown.StorageError)
             settings?.ShowQuickError(error);

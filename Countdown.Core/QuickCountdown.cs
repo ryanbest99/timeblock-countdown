@@ -62,33 +62,27 @@ public sealed class QuickCountdown(TimeProvider? clock = null, JsonQuickTimerSto
         }
 
         var trimmedTitle = title.Trim();
-        var now = _clock.GetLocalNow();
-        var timestamp = _clock.GetTimestamp();
-        var record = new QuickTimerBlock(Guid.NewGuid(), trimmedTitle.Length == 0 ? CoreText.Get("QuickTimerTitle") : trimmedTitle,
-            now, now.AddMinutes(minutes), null, QuickTimerStatus.InProgress);
+        return Start(trimmedTitle.Length == 0 ? CoreText.Get("QuickTimerTitle") : trimmedTitle,
+            TimeSpan.FromMinutes(minutes), out error);
+    }
 
-        if (store is null)
-        {
-            Stop();
-            SetRecords(Records.Append(record).ToArray());
-            _active = new ActiveTimer(record, timestamp, TimeSpan.Zero);
-            error = null;
-            return true;
-        }
-
+    public bool TryRepeat(Guid recordId, out string? error)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (_active is not null)
         {
             error = CoreText.Get("QuickTimerAlreadyRunning");
             return false;
         }
 
-        if (!FlushPending(force: true))
+        var record = Records.FirstOrDefault(item => item.Id == recordId);
+        if (record is not { Status: QuickTimerStatus.Completed or QuickTimerStatus.Stopped })
         {
-            error = StorageError;
+            error = CoreText.Get("QuickTimerNotRepeatable");
             return false;
         }
 
-        return TryStartPersisted(record, now, timestamp, out error);
+        return Start(record.Title, record.PlannedEndAt - record.StartedAt, out error);
     }
 
     public void Stop()
@@ -146,6 +140,36 @@ public sealed class QuickCountdown(TimeProvider? clock = null, JsonQuickTimerSto
             _disposed = true;
             ReleaseActiveLease();
         }
+    }
+
+    private bool Start(string title, TimeSpan duration, out string? error)
+    {
+        var now = _clock.GetLocalNow();
+        var timestamp = _clock.GetTimestamp();
+        var record = new QuickTimerBlock(Guid.NewGuid(), title, now, now.Add(duration), null, QuickTimerStatus.InProgress);
+
+        if (store is null)
+        {
+            Stop();
+            SetRecords(Records.Append(record).ToArray());
+            _active = new ActiveTimer(record, timestamp, TimeSpan.Zero);
+            error = null;
+            return true;
+        }
+
+        if (_active is not null)
+        {
+            error = CoreText.Get("QuickTimerAlreadyRunning");
+            return false;
+        }
+
+        if (!FlushPending(force: true))
+        {
+            error = StorageError;
+            return false;
+        }
+
+        return TryStartPersisted(record, now, timestamp, out error);
     }
 
     private bool TryStartPersisted(QuickTimerBlock record, DateTimeOffset now, long timestamp, out string? error)
