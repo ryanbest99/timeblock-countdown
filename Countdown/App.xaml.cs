@@ -13,10 +13,14 @@ namespace Countdown;
 public partial class App : Application
 {
     private const string DesktopShortcut = "--desktop-shortcut";
-    private readonly DaySchedule schedule = new(new JsonScheduleStore());
+    private readonly DaySchedule schedule;
+    private readonly DaySchedule planner;
     private readonly QuickCountdown quickCountdown = new(store: new JsonQuickTimerStore());
     private readonly ScheduledCompletion scheduledCompletion = new();
     private readonly CompletionSound completionSound = new();
+    private readonly Dictionary<DateOnly, (IReadOnlyList<TimeBlock> Blocks, string? Error)> observedDays = [];
+    private Dictionary<DateOnly, IReadOnlyList<QuickTimerBlock>> quickDays = [];
+    private IReadOnlyList<QuickTimerBlock>? projectedQuickRecords;
     private readonly DispatcherTimer clock = new(DispatcherPriority.Background)
     {
         Interval = TimeSpan.FromSeconds(1)
@@ -26,12 +30,19 @@ public partial class App : Application
         Interval = TimeSpan.FromHours(6)
     };
     private WidgetWindow widget = null!;
-    private SettingsWindow? settings;
+    private TodayWindow? todayWindow;
     private PublishedInstance? publishedInstance;
     private Mutex? installedInstance;
     private InstalledUpdates? updates;
     private string? alarmTitle;
     private bool countdownActive;
+
+    public App()
+    {
+        var store = new JsonScheduleStore();
+        schedule = new DaySchedule(store);
+        planner = new DaySchedule(store);
+    }
 
     [STAThread]
     private static void Main()
@@ -74,14 +85,20 @@ public partial class App : Application
         widget.SettingsRequested += (_, _) =>
         {
             if (alarmTitle is not null)
-            {
                 DismissAlarm();
-            }
             else
-            {
-                OpenSettings();
-            }
+                OpenToday();
         };
+        widget.TodayTimelineRequested += (_, _) =>
+        {
+            if (alarmTitle is not null)
+                DismissAlarm();
+            else if (todayWindow is not null)
+                todayWindow.Close();
+            else
+                OpenToday();
+        };
+        widget.StopQuickRequested += (_, _) => StopQuick();
         Update(DateTime.Now);
         widget.Show();
 
@@ -159,83 +176,83 @@ public partial class App : Application
         }
     }
 
-    private void OpenSettings()
+    private void OpenToday()
     {
-        if (settings is not null)
+        if (todayWindow is not null)
         {
-            settings.Activate();
+            todayWindow.Activate();
             return;
         }
 
-        widget.SetSettingsOpen(true);
-        var window = new SettingsWindow(AddBlock, DeleteBlock, StartQuick, StopQuick, DismissAlarm,
-            CheckForUpdates, ApplyUpdate, RepeatQuick) { Topmost = true };
-        settings = window;
+        var window = new TodayWindow(ReadDay, AddBlock, DeleteBlock, StartQuick, StopQuick, RepeatQuick,
+            DismissAlarm, CheckForUpdates, ApplyUpdate) { Topmost = true };
+        todayWindow = window;
+        widget.SetTodayOpen(true);
         window.Closed += (_, _) =>
         {
-            settings = null;
-            widget.SetSettingsOpen(false);
+            todayWindow = null;
+            observedDays.Clear();
+            widget.SetTodayOpen(false);
         };
 
-        Update(DateTime.Now);
+        Update(DateTime.Now, agendaChanged: true);
         window.Show();
         window.Activate();
     }
 
-    private void AddBlock(string start, string end, string title)
+    private TodayDay ReadDay(DateOnly date)
     {
+        if (!observedDays.TryGetValue(date, out var selected))
+        {
+            selected = planner.ReadOwned(date);
+            observedDays.Add(date, selected);
+        }
+
+        var error = selected.Error ?? (schedule.Date == date ? schedule.AdjacentLoadError : null);
+        return TodayProjection.Build(date, selected.Blocks, QuickRecordsFor(date), DateTimeOffset.Now, error);
+    }
+
+    private string? AddBlock(DateOnly date, string start, string end, string title)
+    {
+        planner.Refresh(date, forceReload: true);
+        if (!planner.TryAdd(start, end, title, out var error))
+            return error;
+
+        RefreshAfterPlanChange(date);
+        return null;
+    }
+
+    private string? DeleteBlock(DateOnly date, Guid id)
+    {
+        planner.Refresh(date, forceReload: true);
+        if (!planner.TryDelete(id, out var error))
+            return error;
+
+        scheduledCompletion.Forget(id);
+        RefreshAfterPlanChange(date);
+        return null;
+    }
+
+    private void RefreshAfterPlanChange(DateOnly editedDate)
+    {
+        observedDays.Remove(editedDate);
         var now = DateTime.Now;
-        schedule.Refresh(DateOnly.FromDateTime(now));
-        var saved = schedule.TryAdd(start, end, title, out var error);
-        Update(now);
-        if (saved)
-        {
-            settings?.ResetDraft();
-        }
-        else if (error is not null && schedule.LoadError is null)
-        {
-            settings?.ShowInputError(error);
-        }
+        schedule.Refresh(DateOnly.FromDateTime(now), forceReload: true);
+        Update(now, agendaChanged: true);
     }
 
-    private void DeleteBlock(Guid id)
-    {
-        var now = DateTime.Now;
-        schedule.Refresh(DateOnly.FromDateTime(now));
-        if (schedule.TryDelete(id, out var error))
-        {
-            scheduledCompletion.Forget(id);
-        }
-        Update(now);
-        if (schedule.LoadError is null)
-        {
-            settings?.ShowInputError(error ?? string.Empty);
-        }
-    }
+    private string? StartQuick(string title, string minutes) =>
+        RenderQuickStart(quickCountdown.TryStart(title, minutes, out var error), error);
 
-    private void StartQuick(string title, string minutes)
-    {
-        var started = quickCountdown.TryStart(title, minutes, out var error);
-        RenderQuickStart(started, error);
-    }
+    private string? RepeatQuick(Guid id) => RenderQuickStart(quickCountdown.TryRepeat(id, out var error), error);
 
-    private void RepeatQuick(Guid id)
+    private string? RenderQuickStart(bool started, string? error)
     {
-        var started = quickCountdown.TryRepeat(id, out var error);
         if (started && alarmTitle is not null)
-        {
             DismissAlarm();
-            return;
-        }
-
-        RenderQuickStart(started, error);
-    }
-
-    private void RenderQuickStart(bool started, string? error)
-    {
-        Update(DateTime.Now);
-        if (!started && error is not null && error != quickCountdown.StorageError)
-            settings?.ShowQuickError(error);
+        else
+            Update(DateTime.Now);
+        return started ? null : error;
     }
 
     private void StopQuick()
@@ -280,19 +297,37 @@ public partial class App : Application
 
     private void RenderUpdates()
     {
-        if (settings is null || updates is null)
+        if (todayWindow is null || updates is null)
             return;
 
         var status = updates.Status;
         if (updates.CanApply && countdownActive)
             status = UiText.Format("AppUpdateWaitingForTimer", status);
 
-        settings.RenderUpdates(updates.Version, status, updates.CanCheck, updates.CanApply && !countdownActive);
+        todayWindow.RenderUpdates(updates.Version, status, updates.CanCheck, updates.CanApply && !countdownActive);
     }
 
-    private void Update(DateTime now, bool suppressAlarm = false)
+    private bool RefreshQuickDates()
     {
-        schedule.Refresh(DateOnly.FromDateTime(now));
+        var records = quickCountdown.Records;
+        if (ReferenceEquals(projectedQuickRecords, records))
+            return false;
+
+        projectedQuickRecords = records;
+        quickDays = records.GroupBy(record => DateOnly.FromDateTime(record.StartedAt.Date))
+            .ToDictionary(group => group.Key, group => (IReadOnlyList<QuickTimerBlock>)group.ToArray());
+        return true;
+    }
+
+    private IReadOnlyList<QuickTimerBlock> QuickRecordsFor(DateOnly date) =>
+        quickDays.TryGetValue(date, out var records) ? records : Array.Empty<QuickTimerBlock>();
+
+    private void Update(DateTime now, bool suppressAlarm = false, bool agendaChanged = false)
+    {
+        var date = DateOnly.FromDateTime(now);
+        var localNow = new DateTimeOffset(now);
+        agendaChanged |= schedule.Date != date;
+        schedule.Refresh(date);
         var state = CountdownRules.Calculate(schedule.Blocks, now);
         var quick = quickCountdown.GetState(out var completedQuickTitle);
         var completedBlockTitle = scheduledCompletion.Observe(state.Current, now,
@@ -304,16 +339,13 @@ public partial class App : Application
         }
 
         countdownActive = state.Current is not null || quick is not null || alarmTitle is not null;
-        widget.Render(state, schedule.Blocks, now, schedule.LoadError is not null, quick, alarmTitle);
-        if (settings is { } window)
-        {
-            var storageError = schedule.LoadError ?? schedule.AdjacentLoadError;
-            if (quickCountdown.StorageError is { } quickError)
-                storageError = storageError is null ? quickError : storageError + Environment.NewLine + quickError;
-            window.Render(now, schedule.Blocks, state.RemainingText, storageError, quickCountdown.Records);
-            window.RenderQuick(quick);
-            window.RenderAlarm(alarmTitle);
-        }
+        agendaChanged |= RefreshQuickDates();
+        var quickToday = QuickRecordsFor(date);
+        var previousQuick = date == DateOnly.MinValue ? Array.Empty<QuickTimerBlock>() : QuickRecordsFor(date.AddDays(-1));
+        var visibleQuick = previousQuick.Count == 0 ? quickToday : previousQuick.Concat(quickToday).ToArray();
+        var todayTimeline = TodayProjection.Build(date, schedule.Blocks, visibleQuick, localNow, includeCarryovers: true);
+        widget.Render(state, todayTimeline.Blocks, now, schedule.LoadError is not null, quick, alarmTitle);
+        todayWindow?.Render(localNow, quick, alarmTitle, quickCountdown.StorageError, agendaChanged);
         RenderUpdates();
     }
 }

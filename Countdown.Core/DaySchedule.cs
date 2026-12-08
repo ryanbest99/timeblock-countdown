@@ -12,9 +12,9 @@ public sealed class DaySchedule(JsonScheduleStore store)
     public string? LoadError { get; private set; }
     public string? AdjacentLoadError { get; private set; }
 
-    public void Refresh(DateOnly date)
+    public void Refresh(DateOnly date, bool forceReload = false)
     {
-        if (Date == date)
+        if (Date == date && !forceReload)
             return;
 
         Date = date;
@@ -23,6 +23,12 @@ public sealed class DaySchedule(JsonScheduleStore store)
         LoadError = loadError;
         AdjacentLoadError = adjacentError;
         UpdateVisibleBlocks(date);
+    }
+
+    public (IReadOnlyList<TimeBlock> Blocks, string? Error) ReadOwned(DateOnly date)
+    {
+        var snapshot = ReadSnapshot(date, out var error);
+        return (snapshot.Blocks, error);
     }
 
     public bool TryAdd(string start, string end, string title, out string? error)

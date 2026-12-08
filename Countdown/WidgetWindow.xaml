@@ -23,6 +23,28 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="TimelineButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="6,3" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonSurface" CornerRadius="8" Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="Background" Value="#1F2125" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <Grid>
         <Border x:Name="Surface" Width="300" Height="32" HorizontalAlignment="Center"
@@ -32,11 +54,13 @@
                 AutomationProperties.Name="{local:LocalizedText WidgetOpenSettings}">
             <Border.ContextMenu>
                 <ContextMenu Closed="Menu_Closed">
+                    <MenuItem x:Name="StopQuickMenuItem" Header="{local:LocalizedText WidgetStopQuick}"
+                              Visibility="Collapsed" Click="StopQuick_Click" />
                     <MenuItem Header="{local:LocalizedText WidgetExit}" Click="Exit_Click" />
                 </ContextMenu>
             </Border.ContextMenu>
-            <Grid ClipToBounds="True" IsHitTestVisible="False">
-                <Grid x:Name="Compact" Height="32" Margin="14,0" VerticalAlignment="Top">
+            <Grid ClipToBounds="True">
+                <Grid x:Name="Compact" Height="32" Margin="14,0" VerticalAlignment="Top" IsHitTestVisible="False">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -60,8 +84,6 @@
                         <RowDefinition x:Name="ExpandedDetailsRow" Height="63" />
                         <RowDefinition Height="10" />
                         <RowDefinition Height="8" />
-                        <RowDefinition Height="12" />
-                        <RowDefinition Height="10" />
                         <RowDefinition Height="12" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
@@ -101,12 +123,24 @@
                     </Grid>
 
                     <ProgressBar x:Name="ExpandedBar" Grid.Row="3" Style="{StaticResource RemainingBar}" />
-                    <local:DayTimeline x:Name="Timeline" Grid.Row="5" />
-                    <Grid Grid.Row="7" TextBlock.FontFamily="{StaticResource MonoFont}" TextBlock.FontSize="11">
-                        <TextBlock Text="06:00" Foreground="#8D929B" />
-                        <TextBlock x:Name="NowLabel" Foreground="White" HorizontalAlignment="Center" />
-                        <TextBlock Text="24:00" Foreground="#8D929B" HorizontalAlignment="Right" />
-                    </Grid>
+                    <Button x:Name="TimelineToggle" Grid.Row="5" Margin="-6,0" Style="{StaticResource TimelineButton}"
+                            AutomationProperties.Name="{local:LocalizedText WidgetOpenToday}" Click="TimelineToggle_Click">
+                        <StackPanel IsHitTestVisible="False">
+                            <local:DayTimeline x:Name="Timeline" Height="10" />
+                            <Grid Margin="0,6,0,0" TextBlock.FontFamily="{StaticResource MonoFont}" TextBlock.FontSize="11">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="06:00" Foreground="#8D929B" />
+                                <TextBlock x:Name="TimelineHint" Grid.Column="1" Margin="4,0" Foreground="#FFB020"
+                                           TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Text="{local:LocalizedText WidgetTimelineOpen}" />
+                                <TextBlock Grid.Column="2" Text="24:00" Foreground="#8D929B" />
+                            </Grid>
+                        </StackPanel>
+                    </Button>
                 </Grid>
             </Grid>
         </Border>

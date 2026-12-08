@@ -18,6 +18,9 @@ var checks = new (string Name, Action Run)[]
     ("Quick timer history preserves files and retries failed completion writes", CheckQuickTimerHistoryFailures),
     ("Quick timer repeat restores the recorded title and original planned duration", CheckQuickTimerRepeat),
     ("Scheduled completion, midnight, cancellation, and quick countdown priority", CheckScheduledCompletion),
+    ("Today projection preserves source states and counts recorded time only", CheckTodaySummary),
+    ("Today projection keeps overnight ownership, separate from carryover display", CheckTodayCarryovers),
+    ("Today date reads leave the live schedule in place and keep cross-date validation", CheckTodayDateReads),
     ("Primary screen widget width calculation and bounds", CheckWidgetWidths)
 };
 
@@ -542,6 +545,135 @@ static void CheckQuickTimerRepeat() => WithStore(scheduleStore =>
         && memory.GetState() is { Title: "Active", RemainingText: "02:00" } && memory.Records.Count == 2,
         "repeat also refuses to replace an active timer in memory");
 });
+
+static void CheckTodaySummary()
+{
+    var day = new DateOnly(2026, 12, 8);
+    var now = AtLocal(day, 10, 0);
+    TimeBlock[] plans =
+    [
+        new(Guid.NewGuid(), new(8, 0), new(9, 0), "Past plan", OriginDate: day),
+        new(Guid.NewGuid(), new(9, 30), new(10, 30), "Active plan", OriginDate: day),
+        new(Guid.NewGuid(), new(11, 0), new(12, 0), "Future plan", OriginDate: day)
+    ];
+    QuickTimerBlock[] quick =
+    [
+        new(Guid.NewGuid(), "Research", AtLocal(day, 7, 0), AtLocal(day, 7, 30), AtLocal(day, 7, 30), QuickTimerStatus.Completed),
+        new(Guid.NewGuid(), "Research", AtLocal(day, 8, 0), AtLocal(day, 8, 45), AtLocal(day, 8, 10, 20), QuickTimerStatus.Stopped),
+        new(Guid.NewGuid(), "Review", AtLocal(day, 9, 0), AtLocal(day, 9, 15), AtLocal(day, 9, 25), QuickTimerStatus.Stopped),
+        new(Guid.NewGuid(), "Writing", AtLocal(day, 9, 50), AtLocal(day, 10, 15), null, QuickTimerStatus.InProgress)
+    ];
+
+    var view = TodayProjection.Build(day, plans, quick, now, "A read diagnostic");
+    Require(view.Date == day && view.LoadError == "A read diagnostic" && view.Blocks.Count == 7,
+        "a combined day includes overlapping sources and preserves read errors");
+    Require(view.Blocks.Where(block => !block.IsQuick).Select(block => block.Status).SequenceEqual(
+        [TodayBlockStatus.Planned, TodayBlockStatus.InProgress, TodayBlockStatus.Planned])
+        && view.Blocks.Where(block => !block.IsQuick).All(block => block.ActualEnd is null),
+        "scheduled rows distinguish an active wall-clock span without fabricating historical outcomes");
+    Require(view.Blocks.Where(block => block.IsQuick).Select(block => block.Status).SequenceEqual(
+        [TodayBlockStatus.Completed, TodayBlockStatus.StoppedEarly, TodayBlockStatus.Overtime, TodayBlockStatus.InProgress]),
+        "recorded outcomes map to display states including an actual late end");
+    var early = view.Blocks.Single(block => block.Id == quick[1].Id);
+    var late = view.Blocks.Single(block => block.Id == quick[2].Id);
+    Require(early.ActualEnd == quick[1].EndedAt && early.DisplayEnd == early.PlannedEnd
+        && late.DisplayEnd == late.ActualEnd, "stopped segments retain their planned remainder and overtime displays the actual end");
+
+    var summary = view.Summary;
+    Require(summary.Focused == TimeSpan.FromMinutes(75) + TimeSpan.FromSeconds(20)
+        && summary.FinishedCount == 3 && summary.CompletedCount == 2 && summary.Overtime == TimeSpan.FromMinutes(10),
+        "focused time and finished counts come from recorded and elapsed quick work only");
+    Require(summary.Tasks.SequenceEqual([
+        new TodayTaskTotal("Research", TimeSpan.FromMinutes(40) + TimeSpan.FromSeconds(20), 2),
+        new TodayTaskTotal("Review", TimeSpan.FromMinutes(25), 1),
+        new TodayTaskTotal("Writing", TimeSpan.FromMinutes(10), 1)]),
+        "positive task totals group by saved title and sort by total elapsed time");
+
+    var onlyPlan = TodayProjection.Build(day, plans, [], AtLocal(day, 23, 45));
+    Require(onlyPlan.Summary.FinishedCount == 0 && onlyPlan.Summary.Tasks.Count == 0
+        && onlyPlan.Summary.Focused == TimeSpan.Zero && onlyPlan.Blocks.All(block => block.Status == TodayBlockStatus.Planned),
+        "elapsed planned rows remain visible and do not imply focus or completion");
+    var stale = TodayProjection.Build(day, [], [quick[^1]], AtLocal(day, 11, 0));
+    Require(stale.Summary.Focused == TimeSpan.FromMinutes(25) && stale.Summary.Overtime == TimeSpan.Zero
+        && stale.Summary.FinishedCount == 0, "a stale running record stops accruing at its planned deadline");
+}
+
+static void CheckTodayCarryovers()
+{
+    var yesterday = new DateOnly(2026, 12, 7);
+    var today = yesterday.AddDays(1);
+    var now = AtLocal(today, 0, 10);
+    var plan = new TimeBlock(Guid.NewGuid(), new(23, 45), new(0, 15), "Late plan", EndsNextDay: true, OriginDate: yesterday);
+    var overnight = new QuickTimerBlock(Guid.NewGuid(), "Late quick", AtLocal(yesterday, 23, 50),
+        AtLocal(today, 0, 5), AtLocal(today, 0, 5), QuickTimerStatus.Completed);
+    var midnight = new QuickTimerBlock(Guid.NewGuid(), "Finishes at midnight", AtLocal(yesterday, 23, 30),
+        AtLocal(today, 0, 0), AtLocal(today, 0, 0), QuickTimerStatus.Completed);
+
+    var owned = TodayProjection.Build(yesterday, [plan], [overnight, midnight], now);
+    Require(owned.Blocks.Count == 3 && owned.Blocks.All(block => block.Date == yesterday)
+        && owned.Summary.Focused == TimeSpan.FromMinutes(45), "the owner date receives the full duration across midnight");
+    Require(owned.Blocks.Single(block => block.Id == plan.Id).DisplayEnd.DateTime == today.ToDateTime(new TimeOnly(0, 15)),
+        "24:15 stays next day in the data; only a renderer clips it at midnight");
+    var following = TodayProjection.Build(today, [plan], [overnight, midnight], now);
+    Require(following.Blocks.Count == 0 && following.Summary.FinishedCount == 0, "the next day does not own previous rows");
+    var carry = TodayProjection.Build(today, [plan], [overnight, midnight], now, includeCarryovers: true);
+    Require(carry.Blocks.Select(block => block.Id).SequenceEqual([plan.Id, overnight.Id])
+        && carry.Blocks[0].Status == TodayBlockStatus.InProgress && carry.Summary.Focused == TimeSpan.Zero
+        && carry.Summary.FinishedCount == 0, "carryover affects only the widget lane; a row ending at midnight is excluded");
+
+    var savedOffset = new DateTimeOffset(yesterday.ToDateTime(new TimeOnly(23, 59)), TimeSpan.FromHours(-12));
+    var shifted = new QuickTimerBlock(Guid.NewGuid(), "Saved local date", savedOffset, savedOffset.AddMinutes(1),
+        savedOffset.AddMinutes(1), QuickTimerStatus.Completed);
+    var savedDay = TodayProjection.Build(yesterday, [], [shifted], savedOffset.AddHours(1));
+    Require(savedDay.Blocks.Single().Start.Offset == savedOffset.Offset, "quick history retains its saved start date and offset");
+}
+
+static void CheckTodayDateReads() => WithStore(store =>
+{
+    var date = new DateOnly(2026, 12, 8);
+    var live = new DaySchedule(store);
+    live.Refresh(date);
+    Require(live.TryAdd("10:00", "11:00", "Original live block", out _), "seed the live date");
+    var original = live.Blocks;
+
+    var editing = new DaySchedule(store);
+    editing.Refresh(date.AddDays(-1));
+    Require(editing.TryAdd("23:45", "24:15", "Previous day carryover", out _), "save an overnight plan on the previous day");
+    editing.Refresh(date);
+    Require(!editing.TryAdd("00:00", "00:14", "Overlaps carryover", out _)
+        && editing.TryAdd("00:15", "01:00", "Starts at the carryover end", out _), "date-addressed entry keeps cross-day overlap rules");
+    var future = date.AddMonths(1);
+    editing.Refresh(future);
+    Require(editing.TryAdd("14:00", "15:00", "Next month plan", out _), "save a plan on the selected future date");
+
+    var yesterday = live.ReadOwned(date.AddDays(-1));
+    var today = live.ReadOwned(date);
+    var nextMonth = live.ReadOwned(future);
+    Require(yesterday.Error is null && yesterday.Blocks.Single().OriginDate == date.AddDays(-1)
+        && today.Error is null && today.Blocks.Count == 2 && today.Blocks.All(block => block.OriginDate == date)
+        && nextMonth.Error is null && nextMonth.Blocks.Single().Title == "Next month plan",
+        "day and month reads return all requested owner dates without inserting carryovers");
+    Require(live.Date == date && ReferenceEquals(live.Blocks, original), "historical browsing does not change the live schedule");
+    live.Refresh(date);
+    Require(ReferenceEquals(live.Blocks, original), "normal live ticks do not reload the same date");
+    live.Refresh(date, forceReload: true);
+    Require(live.Date == date && live.Blocks.Count == 3 && live.Blocks[0] == yesterday.Blocks.Single(),
+        "a force refresh updates the live schedule and retains the current carryover");
+
+    var badDate = future.AddDays(1);
+    var badPath = store.GetFilePath(badDate);
+    File.WriteAllText(badPath, "{not JSON}");
+    var bad = live.ReadOwned(badDate);
+    Require(bad.Blocks.Count == 0 && bad.Error?.Contains(badPath, StringComparison.Ordinal) == true
+        && File.ReadAllText(badPath) == "{not JSON}" && live.LoadError is null && live.Date == date,
+        "browsing an unreadable day reports a local read error and preserves both file and live state");
+});
+
+static DateTimeOffset AtLocal(DateOnly date, int hour, int minute, int second = 0)
+{
+    var civil = date.ToDateTime(new TimeOnly(hour, minute, second));
+    return new DateTimeOffset(civil, TimeZoneInfo.Local.GetUtcOffset(civil));
+}
 
 static void CheckWidgetWidths()
 {

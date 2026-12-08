@@ -190,10 +190,10 @@
     <value>Countdown widget</value>
   </data>
   <data name="WidgetOpenSettings" xml:space="preserve">
-    <value>Open today's time blocks</value>
+    <value>Open today's timeline</value>
   </data>
   <data name="WidgetOpenSettingsStatus" xml:space="preserve">
-    <value>Open today's time blocks, {0}, {1} remaining</value>
+    <value>Open today's timeline, {0}, {1} remaining</value>
   </data>
   <data name="WidgetExit" xml:space="preserve">
     <value>Exit</value>
@@ -202,7 +202,7 @@
     <value>Schedule unavailable</value>
   </data>
   <data name="WidgetScheduleErrorHint" xml:space="preserve">
-    <value>See settings for details</value>
+    <value>Open Today for details</value>
   </data>
   <data name="WidgetScheduleStatus" xml:space="preserve">
     <value>{0} · {1}</value>
@@ -223,7 +223,7 @@
     <value>Until the next block</value>
   </data>
   <data name="WidgetSubtitleIdle" xml:space="preserve">
-    <value>Add a block in settings</value>
+    <value>Open Today to plan a block</value>
   </data>
   <data name="WidgetQuickStatus" xml:space="preserve">
     <value>NOW · Quick timer</value>
@@ -254,5 +254,158 @@
   </data>
   <data name="WidgetTimelineNowWithHint" xml:space="preserve">
     <value>Now {0} · Click to edit</value>
+  </data>
+  <data name="TodayWindowTitle" xml:space="preserve">
+    <value>Countdown</value>
+  </data>
+  <data name="TodayPreviousDay" xml:space="preserve">
+    <value>Previous day</value>
+  </data>
+  <data name="TodayNextDay" xml:space="preserve">
+    <value>Next day</value>
+  </data>
+  <data name="TodayPreviousMonth" xml:space="preserve">
+    <value>Previous month</value>
+  </data>
+  <data name="TodayNextMonth" xml:space="preserve">
+    <value>Next month</value>
+  </data>
+  <data name="TodayViewMonth" xml:space="preserve">
+    <value>Open month calendar</value>
+  </data>
+  <data name="TodayViewDay" xml:space="preserve">
+    <value>Back to day</value>
+  </data>
+  <data name="TodayGoToToday" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="TodayPlanToggle" xml:space="preserve">
+    <value>+ Plan</value>
+  </data>
+  <data name="TodayGear" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="TodayFocused" xml:space="preserve">
+    <value>Focused</value>
+  </data>
+  <data name="TodayCompleted" xml:space="preserve">
+    <value>Completed</value>
+  </data>
+  <data name="TodayOvertime" xml:space="preserve">
+    <value>Overtime</value>
+  </data>
+  <data name="TodayOvertimeValue" xml:space="preserve">
+    <value>+{0}</value>
+  </data>
+  <data name="TodayStoppedEarly" xml:space="preserve">
+    <value>Stopped early</value>
+  </data>
+  <data name="TodayInProgress" xml:space="preserve">
+    <value>In progress</value>
+  </data>
+  <data name="TodayPlanned" xml:space="preserve">
+    <value>Planned</value>
+  </data>
+  <data name="TodayTimeline" xml:space="preserve">
+    <value>Daily timeline from 06:00 to 24:00</value>
+  </data>
+  <data name="TodayTimelinePlanHint" xml:space="preserve">
+    <value>Click an empty spot to plan a block there</value>
+  </data>
+  <data name="TodayEmptyFuture" xml:space="preserve">
+    <value>Nothing planned yet — click here or + Plan</value>
+  </data>
+  <data name="TodayEmptyDay" xml:space="preserve">
+    <value>Nothing recorded on this day</value>
+  </data>
+  <data name="TodaySelectBlock" xml:space="preserve">
+    <value>Select a block</value>
+  </data>
+  <data name="TodayPickerCaption" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="TodayQuickRange" xml:space="preserve">
+    <value>{0} · Quick timer</value>
+  </data>
+  <data name="TodaySelectedCompleted" xml:space="preserve">
+    <value>Completed · {0}</value>
+  </data>
+  <data name="TodaySelectedStopped" xml:space="preserve">
+    <value>Stopped at {0} · {1} of {2}</value>
+  </data>
+  <data name="TodaySelectedOvertime" xml:space="preserve">
+    <value>Finished {0} late · {1}</value>
+  </data>
+  <data name="TodaySelectedRunning" xml:space="preserve">
+    <value>In progress · {0} left</value>
+  </data>
+  <data name="TodaySelectedPlanned" xml:space="preserve">
+    <value>Planned · {0}</value>
+  </data>
+  <data name="TodayDelete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="TodayTasksShow" xml:space="preserve">
+    <value>Show time by task ({0})</value>
+  </data>
+  <data name="TodayTasksHide" xml:space="preserve">
+    <value>Hide time by task ({0})</value>
+  </data>
+  <data name="TodayTaskCaption" xml:space="preserve">
+    <value>{0} · {1}×</value>
+  </data>
+  <data name="TodayMonthHint" xml:space="preserve">
+    <value>Pick a day to see how you spent it</value>
+  </data>
+  <data name="TodayHeatLess" xml:space="preserve">
+    <value>Less</value>
+  </data>
+  <data name="TodayHeatMore" xml:space="preserve">
+    <value>More focus</value>
+  </data>
+  <data name="TodayMonthPlanned" xml:space="preserve">
+    <value>{0} planned</value>
+  </data>
+  <data name="TodayMonthFocused" xml:space="preserve">
+    <value>{0} focused</value>
+  </data>
+  <data name="TodayMonthDateName" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="TodayPlanHeading" xml:space="preserve">
+    <value>Plan a block · {0}</value>
+  </data>
+  <data name="TodayQuickHeading" xml:space="preserve">
+    <value>Quick timer · Starts today</value>
+  </data>
+  <data name="TodayMinutes" xml:space="preserve">
+    <value>Minutes</value>
+  </data>
+  <data name="TodayStartNow" xml:space="preserve">
+    <value>Start now</value>
+  </data>
+  <data name="TodayUpdatesUnavailable" xml:space="preserve">
+    <value>Updates are available in installed builds.</value>
+  </data>
+  <data name="TodayDurationHours" xml:space="preserve">
+    <value>{0}h {1:00}m</value>
+  </data>
+  <data name="TodayDurationMinutes" xml:space="preserve">
+    <value>{0}m</value>
+  </data>
+  <data name="WidgetTimelineOpen" xml:space="preserve">
+    <value>Open today ↗</value>
+  </data>
+  <data name="WidgetTimelineClose" xml:space="preserve">
+    <value>Close window</value>
+  </data>
+  <data name="WidgetTimelineStopAlarm" xml:space="preserve">
+    <value>Stop alarm</value>
+  </data>
+  <data name="WidgetOpenToday" xml:space="preserve">
+    <value>Open today's timeline</value>
+  </data>
+  <data name="WidgetStopQuick" xml:space="preserve">
+    <value>Stop quick timer</value>
   </data>
 </root>

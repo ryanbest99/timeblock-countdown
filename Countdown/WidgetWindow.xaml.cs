@@ -24,10 +24,9 @@ public partial class WidgetWindow : Window
     private readonly DispatcherTimer placementTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private OverlayPlacement? placement;
     private WidgetWidths widths = WidgetWidths.FromScreenWidth(double.NaN);
-    private string currentTime = "--:--";
     private bool alarmActive;
     private bool isExpanded;
-    private bool settingsOpen;
+    private bool todayOpen;
 
     public WidgetWindow()
     {
@@ -41,6 +40,8 @@ public partial class WidgetWindow : Window
     }
 
     public event EventHandler? SettingsRequested;
+    public event EventHandler? TodayTimelineRequested;
+    public event EventHandler? StopQuickRequested;
     public event EventHandler? ExitRequested;
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -57,23 +58,17 @@ public partial class WidgetWindow : Window
         base.OnClosed(e);
     }
 
-    public void SetSettingsOpen(bool open)
+    public void SetTodayOpen(bool open)
     {
-        settingsOpen = open;
-        if (open)
-        {
-            SetExpanded(false);
-        }
-        else
-        {
-            RestoreHover();
-        }
+        todayOpen = open;
+        UpdateTimelineHint();
     }
 
-    public void Render(CountdownState state, IReadOnlyList<TimeBlock> blocks, DateTime now,
+    public void Render(CountdownState state, IReadOnlyList<TodayBlock> blocks, DateTime now,
         bool readFailed, QuickCountdownState? quick, string? completedTitle = null)
     {
         alarmActive = completedTitle is not null;
+        StopQuickMenuItem.Visibility = quick is null ? Visibility.Collapsed : Visibility.Visible;
         var title = completedTitle ?? quick?.Title ?? (readFailed ? UiText.Get("WidgetScheduleUnavailable") : state.Title);
         var scheduleBar = state.Status == CountdownStatus.Now ? (state.IsUrgent ? Urgent : Active) : Inactive;
         var urgent = alarmActive || (quick?.IsUrgent ?? state.IsUrgent);
@@ -107,9 +102,10 @@ public partial class WidgetWindow : Window
             Subtitle.Text = UiText.Get(quick is not null ? "WidgetQuickSubtitle" : readFailed ? "WidgetScheduleErrorHint" : subtitleKey);
         }
 
-        currentTime = now.ToString("HH:mm", CultureInfo.InvariantCulture);
-        UpdateNowLabel();
-        Timeline.Update(blocks, state, now, scheduleBar);
+        UpdateTimelineHint();
+        Timeline.Update(blocks, DateOnly.FromDateTime(now), new DateTimeOffset(now));
+        AutomationProperties.SetHelpText(TimelineToggle,
+            UiText.Format("WidgetTimelineNow", now.ToString("HH:mm", CultureInfo.InvariantCulture)));
         AutomationProperties.SetName(Surface, alarmActive ? UiText.Format("WidgetAlarmStopName", title)
             : UiText.Format("WidgetOpenSettingsStatus", title, remaining));
     }
@@ -142,24 +138,18 @@ public partial class WidgetWindow : Window
         ExpandedDigits.HorizontalAlignment = stacked ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
         ExpandedDigits.FontSize = stacked ? Math.Clamp((widths.Expanded - 24) / 5.2, 32, 40) : 48;
 
-        UpdateNowLabel();
         ApplyReveal((double)GetValue(RevealProperty));
     }
 
-    private void UpdateNowLabel()
+    private void UpdateTimelineHint()
     {
-        NowLabel.Text = UiText.Format(alarmActive || widths.Expanded < StackedLayoutWidth
-            ? "WidgetTimelineNow"
-            : "WidgetTimelineNowWithHint", currentTime);
+        TimelineHint.Text = UiText.Get(alarmActive ? "WidgetTimelineStopAlarm"
+            : todayOpen ? "WidgetTimelineClose" : "WidgetTimelineOpen");
+        AutomationProperties.SetName(TimelineToggle, UiText.Get(alarmActive ? "WidgetTimelineStopAlarm"
+            : todayOpen ? "WidgetTimelineClose" : "WidgetOpenToday"));
     }
 
-    private void Surface_MouseEnter(object sender, MouseEventArgs e)
-    {
-        if (!settingsOpen)
-        {
-            SetExpanded(true);
-        }
-    }
+    private void Surface_MouseEnter(object sender, MouseEventArgs e) => SetExpanded(true);
 
     private void Surface_MouseLeave(object sender, MouseEventArgs e)
     {
@@ -171,14 +161,24 @@ public partial class WidgetWindow : Window
 
     private void Surface_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (e.OriginalSource is Visual source && (source == TimelineToggle || TimelineToggle.IsAncestorOf(source)))
+        {
+            return;
+        }
+
         e.Handled = true;
         SettingsRequested?.Invoke(this, EventArgs.Empty);
     }
 
+    private void TimelineToggle_Click(object sender, RoutedEventArgs e) =>
+        TodayTimelineRequested?.Invoke(this, EventArgs.Empty);
+
     private void Menu_Closed(object sender, RoutedEventArgs e) => RestoreHover();
 
     private void RestoreHover() =>
-        Dispatcher.InvokeAsync(() => SetExpanded(!settingsOpen && Surface.IsMouseOver), DispatcherPriority.Input);
+        Dispatcher.InvokeAsync(() => SetExpanded(Surface.IsMouseOver), DispatcherPriority.Input);
+
+    private void StopQuick_Click(object sender, RoutedEventArgs e) => StopQuickRequested?.Invoke(this, EventArgs.Empty);
 
     private void Exit_Click(object sender, RoutedEventArgs e) => ExitRequested?.Invoke(this, EventArgs.Empty);
 
